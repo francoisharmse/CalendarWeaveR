@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.png">
+<title>CalendarWeaveR</title>
+<style>
+  :root { color-scheme: dark; --panel:rgba(30,35,52,.48); --panel2:rgba(19,23,36,.34); --line:rgba(255,255,255,.17);
+          --line-soft:rgba(255,255,255,.09); --muted:rgba(235,238,255,.64); --text:#f7f8ff; --warn:#ff9f0a;
+          --bad:#ff453a; --accent:#64d2ff; --hour:52px; --glass-blur:saturate(180%) blur(22px);
+          --shadow:0 18px 48px rgba(0,0,0,.34); }
+  * { box-sizing: border-box; }
+  html, body { min-height:100%; background:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,sans-serif; color:var(--text); font-size:13px;
+         background:radial-gradient(circle at 18% 0%, rgba(10,132,255,.22), transparent 34%),
+                    radial-gradient(circle at 82% 18%, rgba(191,90,242,.16), transparent 30%),
+                    linear-gradient(135deg, rgba(10,14,24,.38), rgba(19,23,38,.22));
+         background-attachment:fixed; }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.16); border:2px solid transparent; border-radius:999px; background-clip:padding-box; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  header { display:flex; align-items:center; gap:8px; padding:36px 16px 10px 88px; border-bottom:1px solid var(--line);
+           position:sticky; top:0; background:rgba(19,23,36,.42); z-index:10; flex-wrap:wrap;
+           backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+           box-shadow:0 10px 32px rgba(0,0,0,.16); }
+  header h1 { font-size:17px; margin:0 10px 0 0; letter-spacing:-.01em; }
+  button, select, input { font:inherit; color:var(--text); background:rgba(255,255,255,.08); border:1px solid var(--line);
+                          border-radius:9px; padding:5px 10px; box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
+  input[type=checkbox] { padding:0; accent-color:var(--accent); }
+  input[type=color] { padding:1px 2px; width:44px; height:28px; }
+  button { cursor:pointer; transition:background .16s ease, border-color .16s ease, transform .16s ease; }
+  button:hover:not(:disabled) { border-color:rgba(255,255,255,.34); background:rgba(255,255,255,.13); }
+  button:active:not(:disabled) { transform:translateY(.5px); }
+  button.primary { background:linear-gradient(135deg, rgba(10,132,255,.92), rgba(100,210,255,.72));
+                   border-color:rgba(255,255,255,.24); color:#fff; box-shadow:0 6px 18px rgba(10,132,255,.18); }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:default; }
+  .spacer { flex:1; }
+  #range { font-weight:600; min-width:190px; }
+  .muted { color:var(--muted); }
+  #notices { padding:0 16px; }
+  .notice { margin-top:8px; padding:7px 12px; border-radius:10px; border:1px dashed rgba(255,159,10,.52); color:var(--warn);
+            background:rgba(80,52,5,.28); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  .notice.conflict { border-style:solid; }
+  .notice.error { border-color:rgba(255,69,58,.58); color:var(--bad); background:rgba(86,18,18,.28); }
+  #legend { display:flex; flex-wrap:wrap; gap:10px 16px; padding:10px 16px 8px; color:var(--muted); }
+  .chip { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; vertical-align:-1px;
+          box-shadow:0 0 10px currentColor; }
+  #grid { display:grid; margin:0 16px 24px; border:1px solid var(--line); border-radius:16px; overflow:hidden;
+          background:rgba(18,22,35,.34); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+          box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.08); }
+  .dayhead { padding:7px 6px; text-align:center; border-left:1px solid var(--line-soft); background:rgba(255,255,255,.055); font-weight:600; }
+  .dayhead.today { color:var(--accent); }
+  .dayhead .sub { display:block; font-weight:400; color:var(--muted); font-size:11px; margin-top:2px; }
+  .dayhead .sub.warn { color:var(--warn); }
+  .corner { background:rgba(255,255,255,.055); }
+  .gutter { position:relative; background:rgba(255,255,255,.045); }
+  .gutter div { position:absolute; right:6px; transform:translateY(-50%); color:var(--muted); font-size:11px; }
+  .col { position:relative; border-left:1px solid var(--line-soft);
+         background-image:repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--hour) - 1px), var(--line-soft) calc(var(--hour) - 1px), var(--line-soft) var(--hour)); }
+  .col.weekend { background-color:rgba(255,255,255,.025); }
+  .col.today { background-color:rgba(100,210,255,.075); }
+  .ev { position:absolute; border-radius:8px; padding:2px 6px; overflow:hidden; font-size:11px; line-height:1.25; z-index:2;
+        background:color-mix(in srgb, var(--c) 32%, rgba(12,16,27,.72)); border:1px solid color-mix(in srgb, var(--c) 42%, rgba(255,255,255,.14));
+        border-left:4px solid var(--c); box-shadow:0 6px 18px rgba(0,0,0,.22); }
+  .ev b { display:block; color:color-mix(in srgb, var(--c) 55%, white); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ev span { color:rgba(240,242,255,.82); white-space:nowrap; }
+  .ev.compact { display:flex; gap:6px; align-items:center; padding-top:0; padding-bottom:0; }
+  .ev.compact b { display:inline; flex:0 1 auto; min-width:0; }
+  .ev.compact span { flex:none; margin-left:auto; }
+  .ev.tentative { border-left-style:dashed;
+                  background-image:repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,.09) 6px 12px); }
+  .ev.overlap { box-shadow:0 0 0 1.5px var(--warn), 0 6px 18px rgba(0,0,0,.22); padding-right:16px; }
+  .ev.overlap::after { content:"⚠"; position:absolute; top:1px; right:4px; color:var(--warn); }
+  .ev.past { opacity:.45; }
+  .ev.now { box-shadow:0 0 0 2px var(--text), 0 6px 18px rgba(0,0,0,.22); }
+  .ev.now.overlap { box-shadow:0 0 0 2px var(--bad), 0 6px 18px rgba(0,0,0,.22); }
+  .nowline { position:absolute; left:0; right:0; height:2px; background:var(--bad); z-index:4; pointer-events:none;
+             box-shadow:0 0 8px rgba(255,69,58,.7); }
+  .nowline::before { content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--bad); }
+  .nodata { position:absolute; left:3px; right:3px; top:3px; z-index:3; font-size:10px; text-align:center; color:var(--warn);
+            background:rgba(80,52,5,.34); border:1px dashed rgba(255,159,10,.52); border-radius:6px; padding:1px 2px; }
+  dialog { color:var(--text); border:1px solid var(--line); border-radius:18px; width:min(820px, 96vw); padding:0;
+           background:rgba(21,26,41,.58); backdrop-filter:saturate(180%) blur(30px); -webkit-backdrop-filter:saturate(180%) blur(30px);
+           box-shadow:0 28px 90px rgba(0,0,0,.46), inset 0 1px 0 rgba(255,255,255,.1); }
+  dialog::backdrop { background:rgba(4,7,14,.52); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .dlg-head { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line-soft);
+              background:rgba(255,255,255,.045); }
+  .dlg-head h2 { font-size:16px; margin:0; flex:1; }
+  .dlg-body { padding:16px; max-height:76vh; overflow:auto; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { padding:7px 6px; border-bottom:1px solid var(--line-soft); text-align:left; vertical-align:middle; }
+  th { color:var(--muted); font-weight:500; }
+  td.small { color:var(--muted); font-size:12px; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .form { display:grid; grid-template-columns:190px 1fr; gap:9px 12px; align-items:center; margin-top:12px; padding:14px;
+          border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.055);
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+  .form > label { color:var(--muted); }
+  .form .full { grid-column:1 / -1; }
+  .form input[type=text], .form input[type=url], .form input[type=number], .form select { width:100%; }
+  .help { color:var(--muted); font-size:12px; line-height:1.45; }
+  .types { display:flex; gap:8px; flex-wrap:wrap; }
+  .types label { border:1px solid var(--line); border-radius:10px; padding:6px 10px; cursor:pointer; background:rgba(255,255,255,.055); }
+  .types label.sel { border-color:rgba(100,210,255,.72); background:rgba(10,132,255,.2); box-shadow:0 0 0 1px rgba(100,210,255,.18); }
+  .picklist button { display:block; width:100%; text-align:left; margin-top:4px; }
+  .err { color:var(--bad); min-height:1em; }
+  .ok { color:#30d158; }
+  h3 { font-size:14px; margin:22px 0 4px; }
+  .row-actions button { padding:3px 8px; margin-left:4px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:rgba(255,255,255,.055); }
+  .seg button { border:none; border-radius:0; background:transparent; box-shadow:none; }
+  .seg button.sel { background:linear-gradient(135deg, rgba(10,132,255,.9), rgba(100,210,255,.68)); color:#fff; }
+  .mhead { padding:7px 6px; text-align:center; border-left:1px solid var(--line-soft); background:rgba(255,255,255,.055); font-weight:600; }
+  .mhead:first-child { border-left:none; }
+  .mcell { min-height:var(--month-cell, 98px); border-left:1px solid var(--line-soft); border-top:1px solid var(--line-soft); padding:4px;
+           cursor:pointer; overflow:hidden; transition:background .14s ease; }
+  .mcell:hover { background:rgba(255,255,255,.07); }
+  .mcell.other { opacity:.4; }
+  .mcell.weekend { background:rgba(255,255,255,.025); }
+  .mcell.today { background:rgba(100,210,255,.075); }
+  .mnum { font-weight:600; font-size:12px; margin-bottom:3px; }
+  .mcell.today .mnum { color:var(--accent); }
+  .mnum .mon { color:var(--muted); font-weight:400; font-size:11px; }
+  .mev { display:flex; gap:5px; align-items:baseline; border-radius:6px; padding:1px 4px; margin-bottom:2px;
+         font-size:11px; background:color-mix(in srgb, var(--c) 32%, rgba(12,16,27,.72)); border-left:3px solid var(--c);
+         white-space:nowrap; overflow:hidden; }
+  .mev .t { color:color-mix(in srgb, var(--c) 55%, white); font-weight:600; flex:none; }
+  .mev .l { color:rgba(240,242,255,.82); overflow:hidden; text-overflow:ellipsis; }
+  .mev.tentative { border-left-style:dashed;
+                   background-image:repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,.09) 6px 12px); }
+  .mev.overlap { box-shadow:0 0 0 1.5px var(--warn); }
+  .mev.past { opacity:.45; }
+  .more { color:var(--muted); font-size:10px; padding-left:4px; }
+  .miss { color:var(--warn); font-size:10px; padding-left:4px; }
+</style>
+</head>
+<body>
+<header data-tauri-drag-region="deep">
+  <h1>CalendarWeaveR</h1>
+  <button id="prev" title="Previous week (←)">◀</button>
+  <button id="todayBtn" title="This week (T)">Today</button>
+  <button id="next" title="Next week (→)">▶</button>
+  <span id="range"></span>
+  <label class="muted" id="weekendWrap"><input type="checkbox" id="weekend"> Weekend</label>
+  <span class="seg"><button id="viewWeek" type="button" title="Week view (W)">Week</button><button id="viewMonth" type="button" title="Month view (M)">Month</button></span>
+  <span class="spacer"></span>
+  <span id="updated" class="muted"></span>
+  <button id="refresh" class="primary" title="Read all calendars now (R)">⟳ Refresh</button>
+  <button id="settingsBtn">⚙ Calendars</button>
+  <a id="helpBtn" href="help.html" title="Help (?)"><button type="button">? Help</button></a>
+  <a id="aboutBtn" href="about.html" title="About CalendarWeaveR"><button type="button">ⓘ About</button></a>
+</header>
+<div id="notices"></div>
+<div id="legend"></div>
+<div id="grid"></div>
+
+<dialog id="settings">
+  <div class="dlg-head"><h2>Calendars</h2><button id="closeSettings">Close</button></div>
+  <div class="dlg-body">
+    <table>
+      <thead><tr><th></th><th>Label</th><th>Type</th><th>Reads from</th><th>On</th><th></th></tr></thead>
+      <tbody id="srcRows"></tbody>
+    </table>
+    <p><button id="addBtn">+ Add calendar</button></p>
+    <div id="formWrap"></div>
+    <h3>General</h3>
+    <div class="form">
+      <label for="gRefresh">Background refresh (minutes)</label><input type="number" id="gRefresh" min="1" max="1440">
+      <label for="gStart">Week view starts at (hour)</label><input type="number" id="gStart" min="0" max="23">
+      <label for="gEnd">Week view ends at (hour)</label><input type="number" id="gEnd" min="1" max="24">
+      <label for="gDeclined">Hide declined meetings</label><span><input type="checkbox" id="gDeclined"></span>
+      <div class="full"><button class="primary" id="saveGeneral">Save general settings</button></div>
+    </div>
+    <p class="err" id="settingsErr"></p>
+    <p class="help" id="cfgPath"></p>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+  var TYPE_NAMES = { apple: "Apple Calendar", web: "Web (browser tab)", ics: "ICS link" };
+
+  function $(s) { return document.querySelector(s); }
+  function el(tag, attrs) {
+    var e = document.createElement(tag);
+    attrs = attrs || {};
+    Object.keys(attrs).forEach(function (k) {
+      var v = attrs[k];
+      if (v === null || v === undefined || v === false) return;
+      if (k === "class") e.className = v;
+      else if (k === "style") e.style.cssText = v;
+      else if (k === "text") e.textContent = v;
+      else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+      else if (k in e && typeof v !== "string") e[k] = v;
+      else e.setAttribute(k, v === true ? "" : v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c === null || c === undefined) continue;
+      [].concat(c).forEach(function (x) { if (x !== null && x !== undefined) e.append(x instanceof Node ? x : document.createTextNode(String(x))); });
+    }
+    return e;
+  }
+  function invoke(name, args) {
+    if (!window.__TAURI__ || !window.__TAURI__.core) return Promise.reject(new Error("Tauri IPC is unavailable"));
+    return window.__TAURI__.core.invoke(name, args || {});
+  }
+
+  function api(path, body) {
+    var u = new URL(path, "tauri://localhost");
+    if (u.pathname === "/api/week") {
+      var days = +(u.searchParams.get("days") || 7);
+      return invoke("get_week", { start: u.searchParams.get("start") || null, days: days });
+    }
+    if (u.pathname === "/api/refresh") {
+      return invoke("refresh", {
+        open_missing: !!(body && body.open_missing),
+        sync_view: body && body.sync_view || null,
+        sync_date: body && body.sync_date || null
+      });
+    }
+    if (u.pathname === "/api/config") {
+      return body === undefined ? invoke("get_config") : invoke("save_config", { config: body.config });
+    }
+    if (u.pathname === "/api/apple-calendars") return invoke("list_apple_calendars");
+    if (u.pathname === "/api/browser-profiles") return invoke("list_browser_profiles", { browser: u.searchParams.get("browser") || "edge" });
+    if (u.pathname === "/api/browser-windows") return invoke("list_browser_windows", { browser: u.searchParams.get("browser") || "edge" });
+    return Promise.reject(new Error("unknown API route: " + path));
+  }
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function isoDate(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function hm(d) { return pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+  function addDays(d, n) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() + n); return x; }
+  function mondayOf(d) { return addDays(d, -((d.getDay() + 6) % 7)); }
+  function parseDay(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  var weekStart = mondayOf(new Date());
+  var _today = new Date();
+  var monthCursor = new Date(_today.getFullYear(), _today.getMonth(), 1);
+  var view = localStorage.getItem("agenda.view") || "week";
+  var showWeekend = localStorage.getItem("agenda.weekend") === "1";
+  var data = null, cfgData = null, editing = null;
+  var HOUR = 52, MIN_HOUR = 30, MIN_MONTH_CELL = 92;
+  var minContentWidth = 720, minContentHeight = 520, resizeTimer = null, fitTimer = null, lastFitKey = "";
+
+  // ------------------------------------------------------------------ week + month views
+  function load() {
+    var start, days;
+    if (view === "month") {
+      var first = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1);
+      var last = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0);
+      start = mondayOf(first);
+      days = Math.ceil(((last - start) / 86400000 + 1) / 7) * 7;
+    } else {
+      start = weekStart;
+      days = showWeekend ? 7 : 5;
+    }
+    return api("/api/week?start=" + isoDate(start) + "&days=" + days).then(function (j) {
+      data = j;
+      if (view === "month") renderMonth(); else renderWeek();
+    }).catch(function (e) {
+      $("#notices").replaceChildren(el("div", { class: "notice error", text: "Could not load the agenda: " + e.message }));
+    });
+  }
+
+  function setView(v) {
+    view = v;
+    localStorage.setItem("agenda.view", v);
+    $("#viewWeek").classList.toggle("sel", v === "week");
+    $("#viewMonth").classList.toggle("sel", v === "month");
+    $("#weekendWrap").style.display = v === "month" ? "none" : "";
+    load();
+  }
+
+  function renderMeta() {
+    if (data.last_refresh && data.last_refresh.at) $("#updated").textContent = "Read " + hm(new Date(data.last_refresh.at));
+    var N = $("#notices"); N.replaceChildren();
+    var conflicts = data.events.filter(function (e) { return e.overlap; }).length;
+    if (conflicts) N.append(el("div", { class: "notice conflict", text: "⚠ " + conflicts + " appointments overlap in this view. Check for double bookings." }));
+    data.notices.forEach(function (n) { N.append(el("div", { class: "notice", text: n })); });
+    var L = $("#legend"); L.replaceChildren();
+    data.sources.filter(function (s) { return s.enabled; }).forEach(function (s) {
+      L.append(el("span", { title: TYPE_NAMES[s.type] }, el("span", { class: "chip", style: "background:" + s.color }), s.label + " · " + s.status));
+    });
+  }
+
+  function gridTop() {
+    return $("#grid").getBoundingClientRect().top + window.scrollY;
+  }
+
+  function scaleWeekHours(hours) {
+    var available = window.innerHeight - gridTop() - 78;
+    var fit = Math.floor(available / Math.max(1, hours));
+    HOUR = Math.max(MIN_HOUR, fit || 52);
+    document.documentElement.style.setProperty("--hour", HOUR + "px");
+  }
+
+  function scaleMonthCells(ndays) {
+    var rows = Math.max(1, Math.ceil(ndays / 7));
+    var available = window.innerHeight - gridTop() - 60;
+    var cell = Math.floor(available / rows);
+    cell = Math.max(MIN_MONTH_CELL, cell || 98);
+    document.documentElement.style.setProperty("--month-cell", cell + "px");
+  }
+
+  function scheduleWindowFit() {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () {
+      if (!window.__TAURI__) return;
+      var width = Math.ceil(Math.max(720, minContentWidth));
+      var height = Math.ceil(Math.max(520, minContentHeight));
+      var key = width + "x" + height;
+      if (key === lastFitKey) return;
+      lastFitKey = key;
+      invoke("fit_calendar_window", { width: width, height: height }).catch(function () {});
+    }, 120);
+  }
+
+  function renderWeek() {
+    var start = parseDay(data.start), ndays = data.days, now = new Date();
+    var end = addDays(start, ndays - 1);
+    $("#range").textContent = start.getDate() + " " + MON[start.getMonth()] + " – " + end.getDate() + " " + MON[end.getMonth()] + " " + end.getFullYear();
+    renderMeta();
+
+    // split events into per-day segments
+    var segs = [], h0 = data.settings.day_start_hour, h1 = data.settings.day_end_hour;
+    data.events.forEach(function (e) {
+      var es = new Date(e.start), ee = new Date(e.end);
+      for (var i = 0; i < ndays; i++) {
+        var ds = addDays(start, i), de = addDays(start, i + 1);
+        var s = es > ds ? es : ds, t = ee < de ? ee : de;
+        if (s < t || (+es === +ee && es >= ds && es < de)) {
+          segs.push({ ev: e, day: i, s: s, e: t, cont: es < ds });
+          var sh = s.getHours() + s.getMinutes() / 60, eh = t <= ds ? 24 : (+t === +de ? 24 : t.getHours() + t.getMinutes() / 60);
+          h0 = Math.min(h0, Math.floor(sh)); h1 = Math.max(h1, Math.ceil(eh));
+        }
+      }
+    });
+    scaleWeekHours(h1 - h0);
+    var hours = h1 - h0, height = hours * HOUR;
+    var dayLayouts = [], colWidths = [];
+    for (var li = 0; li < ndays; li++) {
+      var items = layout(segs.filter(function (x) { return x.day === li; }));
+      var lanes = items.reduce(function (n, x) { return Math.max(n, x.lanes || 1); }, 1);
+      dayLayouts.push(items);
+      colWidths.push(Math.max(104, lanes * 92 + 8));
+    }
+    minContentWidth = 52 + colWidths.reduce(function (a, b) { return a + b; }, 0) + 36;
+
+    var G = $("#grid"); G.replaceChildren();
+    G.style.gridTemplateColumns = "52px " + colWidths.map(function (w) { return "minmax(" + w + "px, 1fr)"; }).join(" ");
+    G.append(el("div", { class: "corner" }));
+    for (var i = 0; i < ndays; i++) {
+      var d = addDays(start, i), daySegs = segs.filter(function (x) { return x.day === i; });
+      var nConf = daySegs.filter(function (x) { return x.ev.overlap; }).length;
+      var sub = daySegs.length ? daySegs.length + " appt" + (daySegs.length > 1 ? "s" : "") : "free";
+      G.append(el("div", { class: "dayhead" + (isoDate(d) === isoDate(now) ? " today" : "") },
+        DOW[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()],
+        el("span", { class: "sub" + (nConf ? " warn" : ""), text: nConf ? sub + " · ⚠ " + nConf + " overlap" : sub })));
+    }
+    var gutter = el("div", { class: "gutter", style: "height:" + height + "px" });
+    for (var h = h0 + 1; h < h1; h++) gutter.append(el("div", { style: "top:" + ((h - h0) * HOUR) + "px", text: pad(h) + ":00" }));
+    G.append(gutter);
+
+    for (var c = 0; c < ndays; c++) {
+      var day = addDays(start, c), dayIso = isoDate(day);
+      var col = el("div", { class: "col" + (day.getDay() % 6 === 0 ? " weekend" : "") + (dayIso === isoDate(now) ? " today" : ""),
+                            style: "height:" + height + "px" });
+      var miss = data.missing[dayIso];
+      if (miss && miss.length) col.append(el("div", { class: "nodata", text: miss.join(", ") + ": not read" }));
+      dayLayouts[c].forEach(function (x) {
+        var top = ((x.s - day) / 3600000 - h0) * HOUR, hgt = Math.max(16, (x.e - x.s) / 3600000 * HOUR - 2);
+        var cls = "ev" + (x.ev.tentative ? " tentative" : "") + (x.ev.overlap ? " overlap" : "") + (hgt < 34 ? " compact" : "");
+        var es = new Date(x.ev.start), ee = new Date(x.ev.end);
+        if (ee <= now) cls += " past"; else if (es <= now) cls += " now";
+        var timeTxt = hm(es) + "–" + hm(ee) + (x.ev.tentative ? " ?" : "");
+        var tip = x.ev.label + "  " + timeTxt + (x.ev.tentative ? " (tentative)" : "") +
+                  (x.ev.overlap ? "\nOverlaps: " + x.ev.overlaps_with.join(", ") : "");
+        col.append(el("div", { class: cls, title: tip,
+          style: "--c:" + x.ev.color + ";top:" + top + "px;height:" + hgt + "px;left:calc(" + (x.lane / x.lanes * 100) + "% + 2px);width:calc(" + (100 / x.lanes) + "% - 4px)" },
+          el("b", { text: x.ev.label }), el("span", { text: timeTxt })));
+      });
+      if (dayIso === isoDate(now)) {
+        var nh = now.getHours() + now.getMinutes() / 60;
+        if (nh >= h0 && nh <= h1) col.append(el("div", { class: "nowline", style: "top:" + ((nh - h0) * HOUR) + "px" }));
+      }
+      G.append(col);
+    }
+    var dayhead = G.querySelector(".dayhead");
+    minContentHeight = G.getBoundingClientRect().top + window.scrollY +
+      (dayhead ? dayhead.offsetHeight : 48) + hours * MIN_HOUR + 28;
+    scheduleWindowFit();
+  }
+
+  // side-by-side lanes for overlapping blocks within one day
+  function layout(segs) {
+    segs.sort(function (a, b) { return a.s - b.s || b.e - a.e; });
+    var out = [], cluster = [], lanes = [], clusterEnd = 0;
+    function flush() { cluster.forEach(function (x) { x.lanes = lanes.length; }); out = out.concat(cluster); cluster = []; lanes = []; }
+    segs.forEach(function (x) {
+      if (cluster.length && x.s >= clusterEnd) flush();
+      var lane = lanes.findIndex(function (end) { return end <= x.s; });
+      if (lane < 0) { lane = lanes.length; lanes.push(0); }
+      lanes[lane] = x.e; x.lane = lane; cluster.push(x);
+      clusterEnd = Math.max(clusterEnd, +x.e);
+    });
+    flush();
+    return out;
+  }
+
+  // ------------------------------------------------------------------ month view
+  var WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  var MMAX = 4;  // event rows shown per day before "+N more"
+
+  function renderMonth() {
+    var start = parseDay(data.start), ndays = data.days, now = new Date();
+    var todayIso = isoDate(now);
+    $("#range").textContent = MON[monthCursor.getMonth()] + " " + monthCursor.getFullYear();
+    renderMeta();
+
+    // clip every event to each day it touches
+    var segs = [];
+    data.events.forEach(function (e) {
+      var es = new Date(e.start), ee = new Date(e.end);
+      for (var i = 0; i < ndays; i++) {
+        var ds = addDays(start, i), de = addDays(start, i + 1);
+        var s = es > ds ? es : ds, t = ee < de ? ee : de;
+        if (s < t || (+es === +ee && es >= ds && es < de)) segs.push({ ev: e, day: i, s: s, e: t });
+      }
+    });
+
+    scaleMonthCells(ndays);
+    minContentWidth = 7 * 110 + 36;
+
+    var G = $("#grid"); G.replaceChildren();
+    G.style.gridTemplateColumns = "repeat(7, minmax(110px, 1fr))";
+    WD.forEach(function (d) { G.append(el("div", { class: "mhead", text: d })); });
+
+    for (var i = 0; i < ndays; i++) {
+      (function (i) {
+        var day = addDays(start, i), dayIso = isoDate(day);
+        var cls = "mcell" + (day.getDay() % 6 === 0 ? " weekend" : "") +
+                  (dayIso === todayIso ? " today" : "") +
+                  (day.getMonth() !== monthCursor.getMonth() ? " other" : "");
+        var cell = el("div", { class: cls, onclick: function () {
+          weekStart = mondayOf(day); setView("week");
+        } });
+        cell.append(el("div", { class: "mnum" }, day.getDate(),
+          day.getDate() === 1 ? el("span", { class: "mon", text: " " + MON[day.getMonth()] }) : null));
+
+        var miss = data.missing[dayIso];
+        if (miss && miss.length) cell.append(el("div", { class: "miss", text: miss.join(", ") + ": not read" }));
+
+        var daySegs = segs.filter(function (x) { return x.day === i; })
+                          .sort(function (a, b) { return a.s - b.s || a.e - b.e; });
+        daySegs.slice(0, MMAX).forEach(function (x) {
+          var cls2 = "mev" + (x.ev.tentative ? " tentative" : "") + (x.ev.overlap ? " overlap" : "");
+          var es = new Date(x.ev.start), ee = new Date(x.ev.end);
+          if (ee <= now) cls2 += " past";
+          var tip = x.ev.label + "  " + hm(es) + "–" + hm(ee) + (x.ev.tentative ? " (tentative)" : "") +
+                    (x.ev.overlap ? "\nOverlaps: " + x.ev.overlaps_with.join(", ") : "");
+          cell.append(el("div", { class: cls2, title: tip, style: "--c:" + x.ev.color },
+            el("span", { class: "t", text: hm(x.s) }), el("span", { class: "l", text: x.ev.label })));
+        });
+        if (daySegs.length > MMAX) cell.append(el("div", { class: "more", text: "+" + (daySegs.length - MMAX) + " more" }));
+        G.append(cell);
+      })(i);
+    }
+    var mhead = G.querySelector(".mhead");
+    minContentHeight = G.getBoundingClientRect().top + window.scrollY +
+      (mhead ? mhead.offsetHeight : 31) + Math.ceil(ndays / 7) * MIN_MONTH_CELL + 28;
+    scheduleWindowFit();
+  }
+
+  function refresh() {
+    var btn = $("#refresh");
+    var target = view === "month"
+      ? { sync_view: "month", sync_date: isoDate(monthCursor) }
+      : { sync_view: showWeekend ? "week" : "workweek", sync_date: isoDate(weekStart) };
+    btn.disabled = true; btn.textContent = "Reading…";
+    return api("/api/refresh", Object.assign({ open_missing: true }, target)).then(function (j) {
+      return load().then(function () {
+        j.results.filter(function (r) { return !r.ok; }).forEach(function (r) {
+          $("#notices").prepend(el("div", { class: "notice error", text: r.label + ": refresh failed: " + r.message }));
+        });
+      });
+    }).catch(function (e) {
+      $("#notices").prepend(el("div", { class: "notice error", text: "Refresh failed: " + e.message }));
+    }).finally(function () { btn.disabled = false; btn.textContent = "⟳ Refresh"; });
+  }
+
+  // ------------------------------------------------------------------ settings
+  function openSettings() {
+    $("#settingsErr").textContent = "";
+    editing = null; $("#formWrap").replaceChildren();
+    api("/api/config").then(function (j) {
+      cfgData = j; renderRows(); fillGeneral();
+      $("#cfgPath").textContent = "Saved to " + j.config_path + " (previous version kept as config.yaml.bak).";
+      if (!$("#settings").open) $("#settings").showModal();
+    }).catch(function (e) { alert("Could not load settings: " + e.message); });
+  }
+  function describe(s) {
+    if (s.type === "apple") return (s.title || "") + (s.account ? " — " + s.account : "") + (s.id ? " [id]" : "");
+    if (s.type === "web") return (cfgData.browsers[s.browser] || s.browser) + (s.profile_directory ? " (" + s.profile_directory + ")" : "") +
+                                 (s.window_title_contains ? " · window “" + s.window_title_contains + "”" : "") + (s.url ? " · " + s.url : "");
+    return s.url || "";
+  }
+  function renderRows() {
+    var T = $("#srcRows"); T.replaceChildren();
+    cfgData.config.calendars.forEach(function (s, i) {
+      T.append(el("tr", null,
+        el("td", null, el("span", { class: "chip", style: "background:" + s.color })),
+        el("td", { text: s.label }),
+        el("td", { text: TYPE_NAMES[s.type] || s.type }),
+        el("td", { class: "small", title: describe(s), text: describe(s) }),
+        el("td", null, el("input", { type: "checkbox", checked: s.enabled !== false, onchange: function (ev) {
+          var next = clone(cfgData.config); next.calendars[i].enabled = ev.target.checked; save(next);
+        } })),
+        el("td", { class: "row-actions" },
+          el("button", { text: "Edit", onclick: function () { showForm(i); } }),
+          el("button", { class: "danger", text: "Delete", onclick: function () {
+            if (!confirm("Remove " + s.label + "?")) return;
+            var next = clone(cfgData.config); next.calendars.splice(i, 1); save(next);
+          } }))));
+    });
+    if (!cfgData.config.calendars.length) T.append(el("tr", null, el("td", { colspan: 6, class: "muted", text: "No calendars yet." })));
+  }
+  function fillGeneral() {
+    var c = cfgData.config;
+    $("#gRefresh").value = c.refresh_minutes; $("#gStart").value = c.day_start_hour; $("#gEnd").value = c.day_end_hour;
+    $("#gDeclined").checked = c.skip_declined !== false;
+  }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function save(next, okMsg) {
+    $("#settingsErr").textContent = "";
+    return api("/api/config", { config: next }).then(function (j) {
+      cfgData.config = j.config; renderRows(); fillGeneral();
+      $("#settingsErr").replaceChildren(el("span", { class: "ok", text: okMsg || "Saved." }));
+      if (j.restart_needed) $("#settingsErr").append(" The port changed: restart the server to use it.");
+      load();
+      return true;
+    }).catch(function (e) { $("#settingsErr").textContent = e.message; return false; });
+  }
+
+  var PALETTE = ["#0078D4", "#D83B01", "#107C10", "#8764B8", "#C239B3", "#00B7C3", "#FFB900", "#E74856"];
+
+  function showForm(index) {
+    var isNew = index === null;
+    var s = isNew ? { type: "web", label: "", color: PALETTE[cfgData.config.calendars.length % PALETTE.length], enabled: true,
+                      browser: "edge", url: cfgData.default_outlook_url, open_if_missing: true, max_age_minutes: 120, skip_free: true }
+                  : clone(cfgData.config.calendars[index]);
+    editing = { index: index, s: s };
+    var W = $("#formWrap"); W.replaceChildren();
+    var form = el("div", { class: "form" });
+    W.append(form);
+
+    function field(labelTxt, input, help) {
+      form.append(el("label", { text: labelTxt }), el("div", null, input, help ? el("div", { class: "help", text: help }) : null));
+      return input;
+    }
+    function draw() {
+      form.replaceChildren();
+      form.append(el("div", { class: "full" }, el("b", { text: isNew ? "Add calendar" : "Edit " + s.label })));
+      var types = el("div", { class: "types" });
+      ["apple", "web", "ics"].forEach(function (t) {
+        types.append(el("label", { class: s.type === t ? "sel" : "" },
+          el("input", { type: "radio", name: "ctype", value: t, checked: s.type === t, onchange: function () { s.type = t; if (t !== "apple" && s.skip_free === undefined) s.skip_free = true; draw(); } }),
+          " " + TYPE_NAMES[t]));
+      });
+      field("Type", types);
+      field("Label", el("input", { type: "text", value: s.label || "", placeholder: "e.g. CLIENT", oninput: function (e) { s.label = e.target.value; } }),
+            "Shown in the agenda. Nothing else about the meetings is shown.");
+      field("Color", el("input", { type: "color", value: s.color || "#8e8e93", oninput: function (e) { s.color = e.target.value; } }));
+
+      if (s.type === "apple") drawApple(field);
+      else if (s.type === "web") drawWeb(field);
+      else drawIcs(field);
+
+      field("Hide “free” events", el("input", { type: "checkbox",
+        checked: s.skip_free === undefined ? s.type !== "apple" : s.skip_free !== false,
+        onchange: function (e) { s.skip_free = e.target.checked; } }));
+      form.append(el("div", { class: "full" },
+        el("button", { class: "primary", text: isNew ? "Add calendar" : "Save calendar", onclick: submit }), " ",
+        el("button", { text: "Cancel", onclick: function () { editing = null; W.replaceChildren(); } })));
+    }
+
+    function drawApple(field) {
+      var sel = el("select", null, el("option", { value: "", text: "Loading calendars from macOS Calendar…" }));
+      field("macOS calendar", sel, "Read live from the Calendar database. Nothing needs to be open. Add the account in System Settings > Internet Accounts first.");
+      api("/api/apple-calendars").then(function (j) {
+        sel.replaceChildren(el("option", { value: "", text: "— choose —" }));
+        j.calendars.forEach(function (c, i) {
+          var o = el("option", { value: String(i), text: c.title + (c.account ? " — " + c.account : "") + (c.type ? " (" + c.type + ")" : "") });
+          if (c.title === s.title && (!s.account || c.account === s.account)) o.selected = true;
+          sel.append(o);
+        });
+        sel.onchange = function () {
+          var c = j.calendars[+sel.value]; if (!c) return;
+          s.title = c.title; s.account = c.account || null; s.id = null;
+          if (!s.label) { s.label = c.title.toUpperCase(); draw(); }
+        };
+      }).catch(function (e) { sel.replaceChildren(el("option", { text: "Could not list calendars: " + e.message })); });
+    }
+
+    function drawWeb(field) {
+      var bsel = el("select", { onchange: function (e) { s.browser = e.target.value; s.profile_directory = null; draw(); } });
+      Object.keys(cfgData.browsers).forEach(function (b) { bsel.append(el("option", { value: b, text: cfgData.browsers[b], selected: s.browser === b })); });
+      field("Browser", bsel, "The calendar is read from this browser's window while its front tab shows the calendar (any view; Work Week is best). Windows behind others are fine; minimised windows and background tabs are not.");
+
+      var psel = el("select", { onchange: function (e) { s.profile_directory = e.target.value || null; } },
+        el("option", { value: "", text: "(default profile)" }));
+      field("Browser profile", psel, "Used when Refresh has to open the calendar for you.");
+      api("/api/browser-profiles?browser=" + encodeURIComponent(s.browser)).then(function (j) {
+        j.profiles.forEach(function (p) {
+          psel.append(el("option", { value: p.dir, text: p.name + (p.email ? " — " + p.email : "") + " [" + p.dir + "]", selected: s.profile_directory === p.dir }));
+        });
+      });
+
+      field("Calendar URL", el("input", { type: "url", value: s.url || "", placeholder: cfgData.default_outlook_url, oninput: function (e) { s.url = e.target.value; } }),
+            "Opened in a new window when you press Refresh and the calendar isn't open (if enabled below).");
+      field("Open it on Refresh", el("input", { type: "checkbox", checked: s.open_if_missing !== false, onchange: function (e) { s.open_if_missing = e.target.checked; } }));
+
+      var wt = el("input", { type: "text", value: s.window_title_contains || "", placeholder: "only needed with several Outlook calendars open",
+                             oninput: function (e) { s.window_title_contains = e.target.value; } });
+      var pick = el("div", { class: "picklist" });
+      var detect = el("button", { text: "Detect open calendar windows", onclick: function () {
+        pick.replaceChildren(el("div", { class: "help", text: "Looking…" }));
+        api("/api/browser-windows?browser=" + encodeURIComponent(s.browser)).then(function (j) {
+          pick.replaceChildren();
+          if (j.error) pick.append(el("div", { class: "err", text: j.error }));
+          if (!j.windows.length && !j.error) pick.append(el("div", { class: "help", text: "No window shows a calendar in its front tab right now." }));
+          j.windows.forEach(function (w) {
+            pick.append(el("button", { text: w.title + "  (" + w.days + " days, " + w.events + " events)", onclick: function () {
+              wt.value = w.title; s.window_title_contains = w.title; } }));
+          });
+          if (j.windows.length) pick.append(el("div", { class: "help", text: "Click one, then shorten it to a part that is unique and stable (e.g. the profile or account name)." }));
+        });
+      } });
+      field("Window title contains", el("div", null, wt, el("div", { style: "margin-top:6px" }, detect), pick),
+            "Leave empty if this is the only calendar open in this browser.");
+      field("Warn when older than (min)", el("input", { type: "number", min: 5, value: s.max_age_minutes || 120, oninput: function (e) { s.max_age_minutes = +e.target.value; } }));
+    }
+
+    function drawIcs(field) {
+      field("ICS / webcal URL", el("input", { type: "url", value: s.url || "", placeholder: "https://…/calendar.ics", oninput: function (e) { s.url = e.target.value; } }),
+            "Downloaded at each refresh; only start/end times are kept. Anyone with this link can read the calendar, so keep it private.");
+    }
+
+    function submit() {
+      var next = clone(cfgData.config), out = { label: (s.label || "").trim(), type: s.type, color: s.color, enabled: s.enabled !== false };
+      var keys = { apple: ["title", "account", "id", "skip_free"],
+                   web: ["browser", "url", "profile_directory", "window_title_contains", "open_if_missing", "max_age_minutes", "skip_free"],
+                   ics: ["url", "skip_free"] }[s.type];
+      keys.forEach(function (k) { if (s[k] !== undefined && s[k] !== null && s[k] !== "") out[k] = s[k]; });
+      if (index === null) next.calendars.push(out); else next.calendars[index] = out;
+      save(next, (index === null ? "Added " : "Saved ") + out.label + ". Press Refresh in the agenda to read it now.").then(function (ok) {
+        if (ok) { editing = null; W.replaceChildren(); }
+      });
+    }
+    draw();
+  }
+
+  $("#saveGeneral").onclick = function () {
+    var next = clone(cfgData.config);
+    next.refresh_minutes = +$("#gRefresh").value; next.day_start_hour = +$("#gStart").value;
+    next.day_end_hour = +$("#gEnd").value; next.skip_declined = $("#gDeclined").checked;
+    save(next);
+  };
+
+  // ------------------------------------------------------------------ wiring
+  function step(dir) {
+    if (view === "month") monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + dir, 1);
+    else weekStart = addDays(weekStart, 7 * dir);
+    load();
+  }
+  $("#prev").onclick = function () { step(-1); };
+  $("#next").onclick = function () { step(1); };
+  $("#todayBtn").onclick = function () {
+    var n = new Date();
+    weekStart = mondayOf(n); monthCursor = new Date(n.getFullYear(), n.getMonth(), 1);
+    load();
+  };
+  $("#viewWeek").onclick = function () { setView("week"); };
+  $("#viewMonth").onclick = function () { setView("month"); };
+  $("#weekend").checked = showWeekend;
+  $("#weekend").onchange = function (e) { showWeekend = e.target.checked; localStorage.setItem("agenda.weekend", showWeekend ? "1" : "0"); load(); };
+  $("#refresh").onclick = refresh;
+  $("#settingsBtn").onclick = openSettings;
+  $("#addBtn").onclick = function () { showForm(null); };
+  $("#closeSettings").onclick = function () { $("#settings").close(); };
+  document.addEventListener("keydown", function (e) {
+    if ($("#settings").open || e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey) return;
+    if (e.key === "ArrowLeft") $("#prev").click();
+    else if (e.key === "ArrowRight") $("#next").click();
+    else if (e.key === "t" || e.key === "T") $("#todayBtn").click();
+    else if (e.key === "r" || e.key === "R") refresh();
+    else if (e.key === "w" || e.key === "W") setView("week");
+    else if (e.key === "m" || e.key === "M") setView("month");
+    else if (e.key === "?") invoke("open_help");
+  });
+  $("#viewWeek").classList.toggle("sel", view === "week");
+  $("#viewMonth").classList.toggle("sel", view === "month");
+  if (view === "month") $("#weekendWrap").style.display = "none";
+  if (window.__TAURI__ && window.__TAURI__.event) {
+    window.__TAURI__.event.listen("agenda-changed", function () { if (!$("#settings").open) load(); });
+  }
+  window.addEventListener("resize", function () {
+    if (!data) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      if (view === "month") renderMonth(); else renderWeek();
+    }, 120);
+  });
+  load().then(function () {
+    if (location.hash === "#calendars" || location.hash === "#add") {
+      openSettings();
+      if (location.hash === "#add") setTimeout(function () { showForm(null); }, 300);
+    }
+  });
+  setInterval(function () { if (!$("#settings").open) load(); }, 60000);
+})();
+</script>
+</body>
+</html>

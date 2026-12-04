@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.png">
+<title>CalendarWeaveR help</title>
+<style>
+  :root { color-scheme: dark; --panel:rgba(30,35,52,.48); --panel2:rgba(19,23,36,.34); --line:rgba(255,255,255,.17);
+          --line-soft:rgba(255,255,255,.09); --muted:rgba(235,238,255,.64); --text:#f7f8ff;
+          --warn:#ff9f0a; --accent:#64d2ff; --glass-blur:saturate(180%) blur(22px); }
+  * { box-sizing: border-box; }
+  html, body { min-height:100%; background:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,sans-serif; color:var(--text);
+         font-size:14px; line-height:1.55;
+         background:radial-gradient(circle at 12% 0%, rgba(10,132,255,.2), transparent 32%),
+                    radial-gradient(circle at 88% 12%, rgba(191,90,242,.15), transparent 30%),
+                    linear-gradient(135deg, rgba(10,14,24,.38), rgba(19,23,38,.22));
+         background-attachment:fixed; }
+  ::-webkit-scrollbar { width:10px; height:10px; }
+  ::-webkit-scrollbar-thumb { background:rgba(255,255,255,.16); border:2px solid transparent; border-radius:999px; background-clip:padding-box; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  header { position:sticky; top:0; background:rgba(19,23,36,.42); border-bottom:1px solid var(--line); padding:36px 20px 10px 88px;
+           display:flex; gap:14px; align-items:center; z-index:2; backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+           box-shadow:0 10px 32px rgba(0,0,0,.16); }
+  header h1 { font-size:17px; margin:0; }
+  header a.back { margin-left:auto; }
+  a { color:var(--accent); text-decoration:none; } a:hover { text-decoration:underline; }
+  .wrap { display:flex; max-width:1100px; margin:18px auto 0; padding:0 14px; }
+  nav { width:230px; flex:none; padding:14px 12px 40px 18px; position:sticky; top:66px; align-self:flex-start;
+        max-height:calc(100vh - 76px); overflow:auto; border:1px solid var(--line-soft); border-radius:14px;
+        background:rgba(255,255,255,.045); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
+  nav a { display:block; padding:4px 0; color:var(--muted); } nav a:hover { color:var(--text); }
+  main { flex:1; padding:14px 24px 60px; min-width:0; border:1px solid var(--line); border-radius:18px; margin-left:14px;
+         background:rgba(18,22,35,.34); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
+         box-shadow:0 18px 48px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.08); }
+  h2 { font-size:19px; margin:30px 0 8px; padding-top:8px; border-top:1px solid var(--line-soft); }
+  h2:first-child { border-top:0; }
+  h3 { font-size:15px; margin:18px 0 6px; }
+  code, kbd { font-family:ui-monospace,Menlo,monospace; font-size:12.5px; background:rgba(255,255,255,.075);
+              border:1px solid var(--line-soft); border-radius:6px; padding:1px 5px; }
+  pre { background:rgba(255,255,255,.055); border:1px solid var(--line-soft); border-radius:10px; padding:10px 12px; overflow:auto; }
+  pre code { border:0; padding:0; background:none; }
+  table { border-collapse:collapse; width:100%; margin:8px 0; }
+  th, td { text-align:left; vertical-align:top; border-bottom:1px solid var(--line-soft); padding:6px 8px; }
+  th { color:var(--muted); font-weight:600; }
+  .tip { border-left:3px solid var(--accent); background:rgba(10,132,255,.14); padding:8px 12px; border-radius:0 10px 10px 0; margin:10px 0; }
+  .warn { border-left:3px solid var(--warn); background:rgba(255,159,10,.13); padding:8px 12px; border-radius:0 10px 10px 0; margin:10px 0; }
+  .demo { display:inline-block; border-left:3px solid #0078D4; background:rgba(0,120,212,.24); padding:1px 8px; border-radius:6px; }
+  .demo.ov { outline:2px solid var(--warn); }
+  .demo.tent { background:repeating-linear-gradient(45deg,rgba(0,120,212,.24) 0 6px,transparent 6px 12px); }
+  @media (max-width: 760px) { nav { display:none; } main { margin-left:0; } }
+</style>
+</head>
+<body>
+<header data-tauri-drag-region="deep">
+  <img src="icon.png" alt="CalendarWeaveR" style="width:34px;height:34px;border-radius:8px">
+  <h1>CalendarWeaveR help</h1>
+  <span style="color:var(--muted)">CalendarWeaveR: all your calendars in one local week view</span>
+  <a class="back" href="index.html">← Back to the week view</a>
+</header>
+<div class="wrap">
+<nav>
+  <a href="#what">What it does</a>
+  <a href="#week">The week view</a>
+  <a href="#refresh">Refreshing</a>
+  <a href="#calendars">Adding calendars</a>
+  <a href="#types">Calendar types</a>
+  <a href="#web">Browser calendars</a>
+  <a href="#menubar">Menu bar app</a>
+  <a href="#permissions">Permissions</a>
+  <a href="#settings">General settings</a>
+  <a href="#privacy">Privacy</a>
+  <a href="#faq">Questions</a>
+  <a href="#install">Install, update, uninstall</a>
+  <a href="#trouble">Troubleshooting</a>
+</nav>
+<main>
+
+<h2 id="what">What it does</h2>
+<p>If your appointments are spread over several calendars, for example a work Outlook, a client's Outlook on the web
+and a personal Google calendar, it's easy to look at one, think you're free, and double-book yourself.
+CalendarWeaveR puts all of them in <b>one week view on your Mac</b> and marks every place where appointments overlap.</p>
+<ul>
+  <li><b>Local:</b> everything is read and shown on this Mac. No cloud service, no account.</li>
+  <li><b>Read-only:</b> nothing is ever written back to any calendar.</li>
+  <li><b>Times only:</b> it shows when you're busy and in which calendar, not titles, locations or attendees.</li>
+</ul>
+
+<h2 id="week">The week view</h2>
+<p>Each block is an appointment, coloured by its calendar and labelled with the calendar's name and the time.</p>
+<table>
+  <tr><th>You see</th><th>Meaning</th></tr>
+  <tr><td><span class="demo">CLIENT 10:00–11:00</span></td><td>A busy block in calendar CLIENT.</td></tr>
+  <tr><td><span class="demo ov">CLIENT 10:00–11:00</span></td><td><b>Amber outline: overlaps another appointment.</b> Hover over it to see what it overlaps with. The banner above the week counts the blocks involved.</td></tr>
+  <tr><td><span class="demo tent">CLIENT 10:00–11:00 ?</span></td><td>Tentative (accepted as "maybe").</td></tr>
+  <tr><td>Faded block</td><td>Already over.</td></tr>
+  <tr><td>Red line</td><td>Now.</td></tr>
+  <tr><td>"CLIENT: not read"</td><td>That day was never read from a browser calendar, so it may <i>look</i> free without being free. See <a href="#web">Browser calendars</a>.</td></tr>
+</table>
+<p>The line under the header lists each calendar and its state, such as <i>live from macOS Calendar</i>
+or <i>read Mon 13:55</i>.</p>
+<h3>Keyboard</h3>
+<p><kbd>←</kbd> / <kbd>→</kbd> previous / next week (or month) &nbsp; <kbd>T</kbd> this week / month &nbsp;
+<kbd>W</kbd> week view &nbsp; <kbd>M</kbd> month view &nbsp; <kbd>R</kbd> refresh &nbsp; <kbd>?</kbd> this help.
+The weekend toggle shows or hides Saturday and Sunday.</p>
+<h3>The month view</h3>
+<p>Click <b>Month</b> (or press <kbd>M</kbd>) for a whole-month grid. Each appointment is a small coloured
+chip with its start time; overlapping appointments keep their amber outline. Days that belong to the
+previous or next month are dimmed, and days that couldn't be read show a warning. Click any day to open
+that week in the week view.</p>
+
+<h2 id="refresh">Refreshing</h2>
+<p>Calendars that macOS Calendar syncs (type <code>apple</code>) are always live. Browser and ICS calendars are read:</p>
+<ul>
+  <li><b>Automatically</b> every 15 minutes (configurable), in the background. A background refresh never opens windows.</li>
+  <li><b>When you press ⟳ Refresh.</b> This also opens a browser calendar that isn't open yet, in the right browser profile,
+      and reads it.</li>
+</ul>
+<p>If a read fails, the last good reading stays visible and the dashboard says how old it is.</p>
+
+<h2 id="calendars">Adding, changing and removing calendars</h2>
+<ol>
+  <li>Click <b>⚙ Calendars</b> (or choose <b>Calendars…</b> in the menu bar app).</li>
+  <li>Click <b>+ Add calendar</b> and choose the type (see below).</li>
+  <li>Give it a short <b>label</b> (it's printed on every block) and a <b>colour</b>.</li>
+  <li>Click <b>Save</b>. The new calendar is read straight away.</li>
+</ol>
+<p>In the same dialog you can edit a calendar, switch it off for a while, or remove it.
+Settings are saved in <code>config.yaml</code> in the project folder; the previous version is kept as
+<code>config.yaml.bak</code>.</p>
+
+<h2 id="types">Calendar types</h2>
+<table>
+  <tr><th>Type</th><th>Use it for</th><th>Must something be open?</th></tr>
+  <tr><td><b>Apple Calendar</b></td>
+      <td>Any calendar your Mac already syncs: Outlook for Mac / Exchange / Microsoft 365, Google, iCloud, CalDAV,
+          subscriptions. Add the account in <i>System Settings › Internet Accounts</i>, or subscribe in Calendar.app,
+          then pick it from the list.</td>
+      <td>No. Not even Calendar.app.</td></tr>
+  <tr><td><b>Web (browser tab)</b></td>
+      <td>Accounts you can only open in a browser, for example a client's Outlook on the web that you aren't allowed
+          to add to your Mac.</td>
+      <td><b>Yes, at refresh time.</b> See below.</td></tr>
+  <tr><td><b>ICS link</b></td>
+      <td>Any calendar with an <code>.ics</code> or <code>webcal://</code> link: published Outlook/Google calendars,
+          school, sports club, public holidays.</td>
+      <td>No.</td></tr>
+</table>
+
+<h2 id="web">Browser calendars (Outlook on the web)</h2>
+<p>CalendarWeaveR reads the calendar the same way a screen reader does, through the macOS Accessibility API.
+It only reads appointment times from the page; it never clicks, types or changes anything.</p>
+<h3>So that it can be read</h3>
+<ul>
+  <li>The calendar must be the <b>front tab</b> of a browser window. The window may sit behind other windows,
+      but it must <b>not be minimised</b>.</li>
+  <li>Use the <b>Work week</b>, <b>Week</b> or <b>Month</b> view in Outlook. Only the days on screen are read.</li>
+  <li>To fill in next week or month: show it in Outlook and press ⟳ Refresh. Days already read are remembered.</li>
+  <li>Supported browsers: Microsoft Edge, Google Chrome, Brave.</li>
+</ul>
+<h3>Settings</h3>
+<table>
+  <tr><th>Setting</th><th>What it does</th></tr>
+  <tr><td>Browser / profile</td><td>The browser and profile that is signed in to this account. Used to open the calendar when it isn't open.</td></tr>
+  <tr><td>URL</td><td>The page to open, normally <code>https://outlook.office.com/calendar/view/workweek</code>.</td></tr>
+  <tr><td>Window title filter</td><td>Only needed when several Outlook calendars are open in the same browser. Click <b>Detect open calendar windows</b> and use a part of the title that's unique to this one, such as the profile or account name.</td></tr>
+  <tr><td>Open if missing</td><td>Let ⟳ Refresh open the calendar if no matching tab is found.</td></tr>
+  <tr><td>Max age</td><td>Show a warning when the last reading is older than this many minutes.</td></tr>
+  <tr><td>Skip free</td><td>Ignore appointments marked as free.</td></tr>
+</table>
+<div class="tip">If you have more than one browser calendar, put each one in its own window (or its own browser profile),
+so each can be the front tab of a window at the same time.</div>
+
+<h2 id="menubar">Menu bar app</h2>
+<p><b>CalendarWeaveR</b> lives in the menu bar and has no Dock icon. Its title shows the next or current appointment;
+the menu contains today's agenda plus <b>Refresh now</b>, <b>Open week view</b>, <b>Calendars…</b>, <b>Help</b>,
+<b>Open at login</b> and <b>Quit</b>.</p>
+<p>The week view is a native app window using the app's own typed IPC; there is no local HTTP server or browser tab.
+Only one window is open at a time. Closing it leaves the menu bar app and background refresh running;
+<b>Open week view</b> opens it again. <b>Calendars…</b> and <b>Help</b> reuse the same window.</p>
+<p>Enable <b>Open at login</b> in the menu to register CalendarWeaveR as a macOS login item.</p>
+
+<h2 id="permissions">Permissions</h2>
+<p>macOS asks once for each permission. They are given to <b>CalendarWeaveR</b>:</p>
+<table>
+  <tr><th>Permission</th><th>Needed for</th><th>Where</th></tr>
+  <tr><td>Calendars (full access)</td><td>Apple Calendar calendars</td><td>System Settings › Privacy &amp; Security › Calendars</td></tr>
+  <tr><td>Accessibility</td><td>Browser calendars</td><td>System Settings › Privacy &amp; Security › Accessibility<br>
+      <small>called <b>Device Control and Data Access</b> on macOS 27.0–27.2</small></td></tr>
+</table>
+<p>Open the right pane directly with:
+<code>open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"</code></p>
+<div class="warn">Calendar and Accessibility grants are tied to the app's bundle identifier and signing
+identity. Release builds use stable Developer ID signing so updates keep their permissions. Ad-hoc local builds can
+lose grants when rebuilt; use <code>scripts/dev-sign.sh</code> for a stable development signing certificate. If a
+grant is still lost, re-enable CalendarWeaveR in the two System Settings panes above.</div>
+
+<h2 id="settings">General settings</h2>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>What it does</th></tr>
+  <tr><td>Refresh every</td><td>15 min</td><td>Background refresh of browser and ICS calendars.</td></tr>
+  <tr><td>Day starts / ends</td><td>8 / 18</td><td>Hours always shown; the view grows to fit earlier or later appointments.</td></tr>
+  <tr><td>Skip declined</td><td>on</td><td>Hide invitations you declined.</td></tr>
+</table>
+
+<h2 id="privacy">Privacy and security</h2>
+<ul>
+  <li>Only start and end times, free/busy/tentative status and the calendar label are stored, in
+      <code>~/Library/Application Support/CalendarWeaveR/</code>. No titles, locations, attendees or notes.</li>
+  <li>The dashboard is inside the signed app window and uses Tauri IPC rather than a localhost HTTP server or a shared browser session.</li>
+  <li>Nothing is sent anywhere, except downloading the ICS links you add.</li>
+</ul>
+
+<h2 id="faq">Questions</h2>
+<h3>Must all my calendar apps and windows be open?</h3>
+<p>No. Apple Calendar and ICS calendars need nothing open. Only browser calendars need their tab open, and only at the
+moment of a refresh; the rest of the time the last reading is shown.</p>
+<h3>Does it change my calendars or tell my colleagues I'm busy?</h3>
+<p>No. It's strictly read-only and local. It doesn't create busy blocks anywhere.</p>
+<h3>Why do I see an overlap that isn't a real conflict?</h3>
+<p>Often the same meeting is in two calendars, for example a client meeting that was also sent to your work address.
+Hover over the block to see what it overlaps with.</p>
+<h3>Can I use it on several Macs?</h3>
+<p>Yes. Install it on each Mac; each has its own <code>config.yaml</code> and permissions.</p>
+
+<h2 id="install">Install, update and uninstall</h2>
+<p>Releases are distributed as <code>CalendarWeaveR.dmg</code>. Open the DMG and drag
+<b>CalendarWeaveR.app</b> to <code>/Applications</code>, then open it once. Release builds are Developer ID signed,
+notarized and stapled; use the same bundle identifier and signing identity for every update so macOS permissions carry over.</p>
+<p>For local development builds, run <code>scripts/dev-sign.sh ensure</code> once and package with
+<code>scripts/package-dmg.sh</code>. Without a stable signing certificate, macOS may ask for Calendar and
+Accessibility permission again after rebuilds.</p>
+<h3>Uninstall</h3>
+<p>Quit CalendarWeaveR from its menu, turn off its login item if enabled, move the app from
+<code>/Applications</code> to the Trash, then remove <code>~/Library/Application Support/CalendarWeaveR</code>
+if you also want to delete settings and cached readings. Migration never deletes or changes the legacy
+<code>CalendarAgenda</code> data directory.</p>
+
+<h2 id="trouble">Troubleshooting</h2>
+<table>
+  <tr><th>Message</th><th>What to do</th></tr>
+  <tr><td>no Accessibility permission for CalendarWeaveR</td>
+      <td>Switch on CalendarWeaveR in System Settings › Privacy &amp; Security › Accessibility
+          (called <b>Device Control and Data Access</b> on macOS 27.0–27.2). If it is already on,
+          remove it with <b>−</b> and add it again (see <a href="#permissions">Permissions</a>).</td></tr>
+  <tr><td>… is not running / calendar not visible</td>
+      <td>Open the calendar in the browser and make it the front tab of a window that isn't minimised,
+          or press ⟳ Refresh with <i>Open if missing</i> on.</td></tr>
+  <tr><td>"not read" on some days</td>
+      <td>Show those days in Outlook on the web and press ⟳ Refresh.</td></tr>
+  <tr><td>Apple calendar missing from the list</td>
+      <td>Check that it shows in Calendar.app, and that CalendarWeaveR has Calendars access (full access).</td></tr>
+  <tr><td>The week view doesn't open</td>
+      <td>Check that CalendarWeaveR is running in the menu bar, then choose <b>Open week view</b>.</td></tr>
+</table>
+<p>Restart the app by choosing <b>Quit</b> in the menu bar and opening CalendarWeaveR again.</p>
+
+</main>
+</div>
+</body>
+</html>

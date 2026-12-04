@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>LSUIElement</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>CalendarWeaveR reads event start and end times from your calendars to show one combined agenda on this Mac. Events are never changed or sent anywhere.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>CalendarWeaveR reads event start and end times from your calendars to show one combined agenda on this Mac. Events are never changed or sent anywhere.</string>
+</dict>
+</plist>

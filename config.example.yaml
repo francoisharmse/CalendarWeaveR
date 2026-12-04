@@ -1,0 +1,5 @@
+refresh_minutes: 15
+day_start_hour: 8
+day_end_hour: 18
+skip_declined: true
+calendars: []

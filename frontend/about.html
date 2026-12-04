@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.png">
+<title>About CalendarWeaveR</title>
+<style>
+  :root { color-scheme: dark; --panel:rgba(30,35,52,.48); --line:rgba(255,255,255,.17); --line-soft:rgba(255,255,255,.09);
+          --muted:rgba(235,238,255,.64); --text:#f7f8ff; --accent:#64d2ff; --glass-blur:saturate(180%) blur(22px); }
+  * { box-sizing:border-box; }
+  html, body { min-height:100%; background:transparent; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,sans-serif; color:var(--text); font-size:14px; line-height:1.55;
+         background:radial-gradient(circle at 16% 0%, rgba(10,132,255,.23), transparent 34%),
+                    radial-gradient(circle at 84% 16%, rgba(191,90,242,.17), transparent 30%),
+                    linear-gradient(135deg, rgba(10,14,24,.38), rgba(19,23,38,.22));
+         background-attachment:fixed; }
+  header { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:12px; padding:36px 22px 12px 88px;
+           border-bottom:1px solid var(--line); background:rgba(19,23,36,.42); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur); }
+  h1 { font-size:18px; margin:0; }
+  button, .button { font:inherit; color:var(--text); background:rgba(255,255,255,.08); border:1px solid var(--line); border-radius:9px;
+                    padding:5px 11px; text-decoration:none; cursor:pointer; }
+  button:hover, .button:hover { background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.34); }
+  main { max-width:840px; margin:26px auto 54px; padding:0 22px; }
+  .hero { overflow:hidden; border:1px solid var(--line); border-radius:22px; background:rgba(18,22,35,.36);
+          box-shadow:0 18px 48px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.08);
+          backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur); }
+  video { display:block; width:100%; aspect-ratio:16/9; background:#090c14; }
+  .content { padding:24px 28px 28px; }
+  .title { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
+  .title img { width:54px; height:54px; border-radius:13px; box-shadow:0 8px 24px rgba(0,0,0,.35); }
+  .title h2 { margin:0; font-size:28px; letter-spacing:-.03em; }
+  .version { color:var(--muted); margin-top:2px; }
+  dl { display:grid; grid-template-columns:110px 1fr; gap:8px 18px; margin:24px 0 0; padding-top:20px; border-top:1px solid var(--line-soft); }
+  dt { color:var(--muted); } dd { margin:0; }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<header data-tauri-drag-region="deep">
+  <h1>About</h1>
+  <span style="flex:1"></span>
+  <a class="button" href="index.html">Back to calendar</a>
+</header>
+<main>
+  <section class="hero">
+    <video src="calendarweaver.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
+    <div class="content">
+      <div class="title">
+        <img src="icon.png" alt="CalendarWeaveR icon">
+        <div><h2>CalendarWeaveR</h2><div class="version">Version <span id="version">0.1.0</span></div></div>
+      </div>
+      <p>CalendarWeaveR is a privacy-focused macOS menu-bar calendar that weaves Apple Calendar, browser-based Outlook calendars, and ICS feeds into one clear agenda, week view, and month view.</p>
+      <p>It is read-only: CalendarWeaveR reads and combines your calendars without changing events in the source calendars.</p>
+      <dl>
+        <dt>Author</dt><dd>Francois Harmse</dd>
+        <dt>Licence</dt><dd>MIT</dd>
+        <dt>Version</dt><dd id="version2">0.1.0</dd>
+      </dl>
+    </div>
+  </section>
+</main>
+<script>
+if (window.__TAURI__ && window.__TAURI__.core) {
+  window.__TAURI__.core.invoke("about_info").then(function (info) {
+    if (info && info.version) {
+      document.getElementById("version").textContent = info.version;
+      document.getElementById("version2").textContent = info.version;
+    }
+  }).catch(function () {});
+}
+</script>
+</body>
+</html>

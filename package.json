@@ -1,0 +1,14 @@
+{
+  "name": "calendarweaver-shell",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "package": "bash scripts/package-dmg.sh"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.0"
+  }
+}

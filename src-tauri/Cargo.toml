@@ -1,0 +1,40 @@
+[package]
+name = "calendarweaver"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.77.2"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.0", features = ["tray-icon", "macos-private-api", "image-png"] }
+tauri-plugin-single-instance = "=2.3.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9.34"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+dirs = "6"
+regex = "1"
+icalendar = "0.17.17"
+rrule = "0.14.0"
+chrono-tz = "0.10.4"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls"] }
+thiserror = "2"
+libc = "0.2"
+
+[profile.release]
+panic = "abort"
+lto = true
+strip = "none"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-event-kit = "0.3.2"
+objc2-application-services = "0.3.2"
+objc2-app-kit = "0.3.2"
+objc2-foundation = "0.3.2"
+objc2-core-foundation = "0.3.2"
+objc2-service-management = "0.3.2"
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGEvent", "CGEventTypes", "CGRemoteOperation", "libc"] }
