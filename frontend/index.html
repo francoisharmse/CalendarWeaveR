@@ -254,6 +254,7 @@
   function parseDay(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
   var weekStart = mondayOf(new Date());
   var _today = new Date();
@@ -284,7 +285,9 @@
     });
   }
 
-  function setView(v) {
+  function setView(v, preserveWeek) {
+    if (v === "month" && view !== "month") monthCursor = new Date(weekStart.getFullYear(), weekStart.getMonth(), 1);
+    else if (v === "week" && view === "month" && !preserveWeek) weekStart = mondayOf(monthCursor);
     view = v;
     localStorage.setItem("agenda.view", v);
     $("#viewWeek").classList.toggle("sel", v === "week");
@@ -437,7 +440,7 @@
   function renderMonth() {
     var start = parseDay(data.start), ndays = data.days, now = new Date();
     var todayIso = isoDate(now);
-    $("#range").textContent = MON[monthCursor.getMonth()] + " " + monthCursor.getFullYear();
+    $("#range").textContent = MONTHS[monthCursor.getMonth()] + " " + monthCursor.getFullYear();
     $("#range").title = "Choose a month and year to go to";
     renderMeta();
 
@@ -466,7 +469,7 @@
                   (dayIso === todayIso ? " today" : "") +
                   (day.getMonth() !== monthCursor.getMonth() ? " other" : "");
         var cell = el("div", { class: cls, onclick: function () {
-          weekStart = mondayOf(day); setView("week");
+          weekStart = mondayOf(day); setView("week", true);
         } });
         cell.append(el("div", { class: "mnum" }, day.getDate(),
           day.getDate() === 1 ? el("span", { class: "mon", text: " " + MON[day.getMonth()] }) : null));
@@ -735,7 +738,7 @@
     load();
   }
 
-  MON.forEach(function (m, i) { $("#gotoMonth").append(el("option", { value: String(i), text: m })); });
+  MONTHS.forEach(function (m, i) { $("#gotoMonth").append(el("option", { value: String(i), text: m })); });
   $("#range").onclick = openGoto;
   $("#gotoApply").onclick = applyGoto;
   $("#gotoCancel").onclick = function () { $("#gotoDialog").close(); };
