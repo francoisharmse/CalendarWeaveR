@@ -37,7 +37,10 @@
   button.danger { color:var(--bad); }
   button:disabled { opacity:.5; cursor:default; }
   .spacer { flex:1; }
-  #range { font-weight:600; min-width:190px; }
+  #range { font-weight:600; min-width:190px; cursor:pointer; }
+  #gotoDialog { width:min(430px, 92vw); }
+  #gotoDialog .form { margin-top:0; }
+  #gotoHint { grid-column:1 / -1; margin:0; }
   .muted { color:var(--muted); }
   #notices { padding:0 16px; }
   .notice { margin-top:8px; padding:7px 12px; border-radius:10px; border:1px dashed rgba(255,159,10,.52); color:var(--warn);
@@ -98,7 +101,7 @@
           box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
   .form > label { color:var(--muted); }
   .form .full { grid-column:1 / -1; }
-  .form input[type=text], .form input[type=url], .form input[type=number], .form select { width:100%; }
+  .form input[type=text], .form input[type=url], .form input[type=number], .form input[type=date], .form select { width:100%; }
   .help { color:var(--muted); font-size:12px; line-height:1.45; }
   .types { display:flex; gap:8px; flex-wrap:wrap; }
   .types label { border:1px solid var(--line); border-radius:10px; padding:6px 10px; cursor:pointer; background:rgba(255,255,255,.055); }
@@ -141,7 +144,7 @@
   <button id="prev" title="Previous week (←)">◀</button>
   <button id="todayBtn" title="This week (T)">Today</button>
   <button id="next" title="Next week (→)">▶</button>
-  <span id="range"></span>
+  <button id="range" type="button" title="Choose a date to go to"></button>
   <label class="muted" id="weekendWrap"><input type="checkbox" id="weekend"> Weekend</label>
   <span class="seg"><button id="viewWeek" type="button" title="Week view (W)">Week</button><button id="viewMonth" type="button" title="Month view (M)">Month</button></span>
   <span class="spacer"></span>
@@ -174,6 +177,19 @@
     </div>
     <p class="err" id="settingsErr"></p>
     <p class="help" id="cfgPath"></p>
+  </div>
+</dialog>
+
+<dialog id="gotoDialog">
+  <div class="dlg-head"><h2 id="gotoTitle">Go to date</h2><button id="closeGoto">Close</button></div>
+  <div class="dlg-body">
+    <div class="form">
+      <label id="gotoDateLabel" for="gotoDate">Date</label><input type="date" id="gotoDate">
+      <label id="gotoMonthLabel" for="gotoMonth">Month</label><select id="gotoMonth"></select>
+      <label id="gotoYearLabel" for="gotoYear">Year</label><input type="number" id="gotoYear" min="1900" max="2100" step="1">
+      <div class="full"><button class="primary" id="gotoApply" type="button">Go</button> <button id="gotoCancel" type="button">Cancel</button></div>
+      <p class="help" id="gotoHint"></p>
+    </div>
   </div>
 </dialog>
 
@@ -325,6 +341,7 @@
     var start = parseDay(data.start), ndays = data.days, now = new Date();
     var end = addDays(start, ndays - 1);
     $("#range").textContent = start.getDate() + " " + MON[start.getMonth()] + " – " + end.getDate() + " " + MON[end.getMonth()] + " " + end.getFullYear();
+    $("#range").title = "Choose a date to go to";
     renderMeta();
 
     // split events into per-day segments
@@ -421,6 +438,7 @@
     var start = parseDay(data.start), ndays = data.days, now = new Date();
     var todayIso = isoDate(now);
     $("#range").textContent = MON[monthCursor.getMonth()] + " " + monthCursor.getFullYear();
+    $("#range").title = "Choose a month and year to go to";
     renderMeta();
 
     // clip every event to each day it touches
@@ -684,6 +702,48 @@
     });
   }
 
+  function openGoto() {
+    var monthMode = view === "month";
+    $("#gotoTitle").textContent = monthMode ? "Go to month" : "Go to date";
+    $("#gotoHint").textContent = monthMode ? "Choose the month and year to show." : "Choose any date; the week containing it will be shown.";
+    $("#gotoDateLabel").hidden = monthMode;
+    $("#gotoDate").hidden = monthMode;
+    $("#gotoMonthLabel").hidden = !monthMode;
+    $("#gotoMonth").hidden = !monthMode;
+    $("#gotoYearLabel").hidden = !monthMode;
+    $("#gotoYear").hidden = !monthMode;
+    if (monthMode) {
+      $("#gotoMonth").value = String(monthCursor.getMonth());
+      $("#gotoYear").value = monthCursor.getFullYear();
+    } else {
+      $("#gotoDate").value = isoDate(weekStart);
+    }
+    if (!$("#gotoDialog").open) $("#gotoDialog").showModal();
+    setTimeout(function () { (monthMode ? $("#gotoMonth") : $("#gotoDate")).focus(); }, 30);
+  }
+
+  function applyGoto() {
+    if (view === "month") {
+      var y = Math.floor(+$("#gotoYear").value);
+      if (!isFinite(y) || y < 1900 || y > 2100) { $("#gotoYear").focus(); return; }
+      monthCursor = new Date(y, +$("#gotoMonth").value, 1);
+    } else {
+      if (!$("#gotoDate").value) { $("#gotoDate").focus(); return; }
+      weekStart = mondayOf(parseDay($("#gotoDate").value));
+    }
+    $("#gotoDialog").close();
+    load();
+  }
+
+  MON.forEach(function (m, i) { $("#gotoMonth").append(el("option", { value: String(i), text: m })); });
+  $("#range").onclick = openGoto;
+  $("#gotoApply").onclick = applyGoto;
+  $("#gotoCancel").onclick = function () { $("#gotoDialog").close(); };
+  $("#closeGoto").onclick = function () { $("#gotoDialog").close(); };
+  $("#gotoDialog").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.tagName !== "BUTTON") { e.preventDefault(); applyGoto(); }
+  });
+
   // ------------------------------------------------------------------ wiring
   function step(dir) {
     if (view === "month") monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + dir, 1);
@@ -707,7 +767,7 @@
   $("#addBtn").onclick = function () { showForm(null); };
   $("#closeSettings").onclick = function () { $("#settings").close(); };
   document.addEventListener("keydown", function (e) {
-    if ($("#settings").open || e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey) return;
+    if ($("#settings").open || $("#gotoDialog").open || e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey) return;
     if (e.key === "ArrowLeft") $("#prev").click();
     else if (e.key === "ArrowRight") $("#next").click();
     else if (e.key === "t" || e.key === "T") $("#todayBtn").click();

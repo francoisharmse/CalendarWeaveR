@@ -2,10 +2,26 @@
 
 ## Download
 
-**[Download the latest release (macOS DMG)](https://github.com/francoisharmse/CalendarWeaveR/releases/latest)**
+**[Download CalendarWeaveR for macOS (Apple Silicon DMG)](https://github.com/francoisharmse/CalendarWeaveR/releases/download/v0.1.0/CalendarWeaveR_0.1.0_aarch64.dmg)**
 
-Open the DMG and drag CalendarWeaveR to your Applications folder. On first launch the app will ask
-for Calendar access; Accessibility access is needed for web-based calendar sources.
+Clicking the link downloads the installer directly — no compilation or technical setup needed.
+
+### How to install
+
+1. **Download** — click the link above. The file `CalendarWeaveR_0.1.0_aarch64.dmg` is saved to
+   your **Downloads** folder.
+2. **Open the DMG** — double-click the downloaded file. A window opens showing the CalendarWeaveR
+   app icon and an Applications folder shortcut.
+3. **Install** — drag the **CalendarWeaveR** icon onto the **Applications** folder shortcut.
+4. **Eject the installer** — drag the CalendarWeaveR disk image icon on your desktop to the Trash
+   (or right-click it and choose Eject). The DMG file in Downloads can be deleted.
+5. **Launch** — open CalendarWeaveR from your Applications folder. It lives in the menu bar
+   (no Dock icon).
+6. **Grant permissions** — on first launch macOS will ask for **Calendar access**, which is
+   required. If you use web-based calendar sources, also grant **Accessibility** access when
+   prompted (System Settings → Privacy & Security).
+
+> Note: CalendarWeaveR requires an Apple Silicon Mac (M1 or newer).
 
 Rust/Tauri v2 macOS rewrite of the local-only CalWeave agenda. The shell is a single `LSUIElement`
 menu-bar app process with an on-demand dashboard window. There is no Python runtime and no localhost
