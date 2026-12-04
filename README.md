@@ -1,5 +1,12 @@
 # CalendarWeaveR
 
+## Download
+
+**[Download the latest release (macOS DMG)](https://github.com/francoisharmse/CalendarWeaveR/releases/latest)**
+
+Open the DMG and drag CalendarWeaveR to your Applications folder. On first launch the app will ask
+for Calendar access; Accessibility access is needed for web-based calendar sources.
+
 Rust/Tauri v2 macOS rewrite of the local-only CalWeave agenda. The shell is a single `LSUIElement`
 menu-bar app process with an on-demand dashboard window. There is no Python runtime and no localhost
 HTTP server; the dashboard uses typed Tauri IPC.
