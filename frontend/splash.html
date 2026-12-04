@@ -27,7 +27,7 @@
   button:hover { filter:brightness(1.08); }
 </style>
 </head>
-<body data-tauri-drag-region="deep">
+<body>
 <main><section>
   <video src="calendarweaver.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
   <div class="copy">
@@ -38,6 +38,18 @@
   </div>
 </section></main>
 <script>
+  function installWindowDragRegion(el) {
+    if (!el) return;
+    el.addEventListener("mousedown", function (e) {
+      if (e.button !== 0 || e.detail !== 1) return;
+      if (e.target.closest("button,a,input,select,textarea,label,[contenteditable],[data-no-drag]")) return;
+      if (!window.__TAURI__ || !window.__TAURI__.core) return;
+      e.preventDefault();
+      window.__TAURI__.core.invoke("start_window_drag").catch(function () {});
+    });
+  }
+
+installWindowDragRegion(document.body);
 document.getElementById("start").addEventListener("click", function () {
   if (window.__TAURI__ && window.__TAURI__.core) {
     window.__TAURI__.core.invoke("complete_splash").catch(function () {});

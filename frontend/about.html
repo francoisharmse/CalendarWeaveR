@@ -25,7 +25,7 @@
   .hero { overflow:hidden; border:1px solid var(--line); border-radius:22px; background:rgba(18,22,35,.36);
           box-shadow:0 18px 48px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.08);
           backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur); }
-  video { display:block; width:100%; aspect-ratio:16/9; background:#090c14; }
+  video { display:block; width:100%; height:min(360px, 52vw); object-fit:cover; background:#090c14; }
   .content { padding:24px 28px 28px; }
   .title { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
   .title img { width:54px; height:54px; border-radius:13px; box-shadow:0 8px 24px rgba(0,0,0,.35); }
@@ -37,7 +37,7 @@
 </style>
 </head>
 <body>
-<header data-tauri-drag-region="deep">
+<header>
   <h1>About</h1>
   <span style="flex:1"></span>
   <a class="button" href="index.html">Back to calendar</a>
@@ -61,6 +61,18 @@
   </section>
 </main>
 <script>
+  function installWindowDragRegion(el) {
+    if (!el) return;
+    el.addEventListener("mousedown", function (e) {
+      if (e.button !== 0 || e.detail !== 1) return;
+      if (e.target.closest("button,a,input,select,textarea,label,[contenteditable],[data-no-drag]")) return;
+      if (!window.__TAURI__ || !window.__TAURI__.core) return;
+      e.preventDefault();
+      window.__TAURI__.core.invoke("start_window_drag").catch(function () {});
+    });
+  }
+
+installWindowDragRegion(document.querySelector("header"));
 if (window.__TAURI__ && window.__TAURI__.core) {
   window.__TAURI__.core.invoke("about_info").then(function (info) {
     if (info && info.version) {

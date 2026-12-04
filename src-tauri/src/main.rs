@@ -11,7 +11,7 @@ use commands::{
     about_info, complete_splash, fit_calendar_window, get_config, get_migration_status,
     get_permission_status, get_week, import_legacy_data, list_apple_calendars,
     list_browser_profiles, list_browser_windows, open_about, open_help, open_permission_settings,
-    open_week_view, refresh, request_calendar_access, save_config,
+    open_week_view, refresh, request_calendar_access, save_config, start_window_drag,
 };
 use state::AppState;
 
@@ -267,7 +267,8 @@ fn main() {
             open_about,
             about_info,
             complete_splash,
-            fit_calendar_window
+            fit_calendar_window,
+            start_window_drag
         ])
         .build(tauri::generate_context!())
         .expect("error while building CalendarWeaveR");

@@ -136,7 +136,7 @@
 </style>
 </head>
 <body>
-<header data-tauri-drag-region="deep">
+<header>
   <h1>CalendarWeaveR</h1>
   <button id="prev" title="Previous week (←)">◀</button>
   <button id="todayBtn" title="This week (T)">Today</button>
@@ -672,12 +672,25 @@
     save(next);
   };
 
+
+  function installWindowDragRegion(el) {
+    if (!el) return;
+    el.addEventListener("mousedown", function (e) {
+      if (e.button !== 0 || e.detail !== 1) return;
+      if (e.target.closest("button,a,input,select,textarea,label,[contenteditable],[data-no-drag]")) return;
+      if (!window.__TAURI__ || !window.__TAURI__.core) return;
+      e.preventDefault();
+      window.__TAURI__.core.invoke("start_window_drag").catch(function () {});
+    });
+  }
+
   // ------------------------------------------------------------------ wiring
   function step(dir) {
     if (view === "month") monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + dir, 1);
     else weekStart = addDays(weekStart, 7 * dir);
     load();
   }
+  installWindowDragRegion(document.querySelector("header"));
   $("#prev").onclick = function () { step(-1); };
   $("#next").onclick = function () { step(1); };
   $("#todayBtn").onclick = function () {

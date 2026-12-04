@@ -306,6 +306,52 @@ fn hide_native_window_title(window: &tauri::WebviewWindow) {
     });
 }
 
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub fn start_window_drag(window: tauri::WebviewWindow) -> Result<(), String> {
+    // tao currently passes macOS 27's asynchronous AppKitDefined current-event to
+    // performWindowDragWithEvent. Construct a real left-mouse-down event at the
+    // current pointer instead; by the time IPC arrives the physical button is
+    // normally still down, which is all performWindowDragWithEvent needs.
+    let callback_window = window.clone();
+    window
+        .run_on_main_thread(move || {
+            if let Ok(ptr) = callback_window.ns_window() {
+                unsafe {
+                    use objc2_app_kit::{NSEvent, NSEventModifierFlags, NSEventType};
+                    use objc2_foundation::NSProcessInfo;
+
+                    if NSEvent::pressedMouseButtons() & 1 == 0 {
+                        return;
+                    }
+                    let ns_window: &objc2_app_kit::NSWindow = &*ptr.cast();
+                    let location = ns_window.convertPointFromScreen(NSEvent::mouseLocation());
+                    let Some(event) = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                        NSEventType::LeftMouseDown,
+                        location,
+                        NSEventModifierFlags::empty(),
+                        NSProcessInfo::processInfo().systemUptime(),
+                        ns_window.windowNumber(),
+                        None,
+                        0,
+                        1,
+                        1.0,
+                    ) else {
+                        return;
+                    };
+                    ns_window.performWindowDragWithEvent(&event);
+                }
+            }
+        })
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "macos"))]
+#[tauri::command]
+pub fn start_window_drag() -> Result<(), String> {
+    Ok(())
+}
+
 #[tauri::command]
 pub fn about_info() -> Value {
     json!({
@@ -329,8 +375,8 @@ pub fn show_about(app: &AppHandle) -> Result<(), String> {
     }
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("about.html".into()))
         .title("About CalendarWeaveR")
-        .inner_size(900.0, 720.0)
-        .min_inner_size(680.0, 520.0);
+        .inner_size(940.0, 820.0)
+        .min_inner_size(680.0, 600.0);
     #[cfg(target_os = "macos")]
     let builder = builder
         .transparent(true)
