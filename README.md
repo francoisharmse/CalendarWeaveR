@@ -2,13 +2,13 @@
 
 ## Download
 
-**[Download CalendarWeaveR for macOS (Apple Silicon DMG)](https://github.com/francoisharmse/CalendarWeaveR/releases/download/v0.1.0/CalendarWeaveR_0.1.0_aarch64.dmg)**
+**[Download CalendarWeaveR for macOS (Apple Silicon DMG)](https://github.com/francoisharmse/CalendarWeaveR/releases/latest/download/CalendarWeaveR_aarch64.dmg)**
 
 Clicking the link downloads the installer directly — no compilation or technical setup needed.
 
 ### How to install
 
-1. **Download** — click the link above. The file `CalendarWeaveR_0.1.0_aarch64.dmg` is saved to
+1. **Download** — click the link above. The file `CalendarWeaveR_aarch64.dmg` is saved to
    your **Downloads** folder.
 2. **Open the DMG** — double-click the downloaded file. A window opens showing the CalendarWeaveR
    app icon and an Applications folder shortcut.

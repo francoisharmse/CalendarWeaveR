@@ -31,6 +31,9 @@ CLAUDE.md
 copilot-instructions.md
 .github/copilot-instructions.md
 docs/*
+!docs/ARCHITECTURE.md
+!docs/PACKAGING.md
+!docs/IPC.md
 
 # Signing / packaging artifacts
 *.dmg
@@ -43,6 +46,9 @@ docs/*
 
 # Scratch / temp media (note: frontend/calendarweaver.mp4 IS an app asset)
 temp/
+
+# Local-only release cheat sheet
+/RELEASE.md
 
 # OS noise
 .DS_Store

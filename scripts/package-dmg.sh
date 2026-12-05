@@ -47,6 +47,11 @@ else
   echo "Notarization skipped. For release builds set APPLE_ID, APPLE_PASSWORD (app-specific password), and APPLE_TEAM_ID."
 fi
 
+# Copy to a version-stable filename so GitHub's releases/latest/download/<asset> URL never changes.
+stable_dmg="$(dirname "$dmg")/CalendarWeaveR_aarch64.dmg"
+cp "$dmg" "$stable_dmg"
+echo "Stable-name copy (upload this as the release asset): $stable_dmg"
+
 echo "Built: $dmg"
 codesign -dv --verbose=2 "$dmg" 2>&1 | sed -n '1,12p' || true
 if [[ "$release_signed" == 1 ]]; then
