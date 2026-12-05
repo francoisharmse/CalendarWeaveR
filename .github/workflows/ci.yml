@@ -41,6 +41,7 @@ jobs:
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: src-tauri
 
   npm-audit:
     runs-on: ubuntu-latest
