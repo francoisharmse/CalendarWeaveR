@@ -15,17 +15,14 @@
                     radial-gradient(circle at 84% 16%, rgba(191,90,242,.17), transparent 30%),
                     linear-gradient(135deg, rgba(10,14,24,.38), rgba(19,23,38,.22));
          background-attachment:fixed; }
-  header { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:12px; padding:36px 22px 12px 4px;
-           border-bottom:1px solid var(--line); background:rgba(19,23,36,.42); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur); }
-  h1 { font-size:18px; margin:0; }
   button, .button { font:inherit; color:var(--text); background:rgba(255,255,255,.08); border:1px solid var(--line); border-radius:9px;
                     padding:5px 11px; text-decoration:none; cursor:pointer; }
   button:hover, .button:hover { background:rgba(255,255,255,.13); border-color:rgba(255,255,255,.34); }
-  main { max-width:840px; margin:26px auto 54px; padding:0 22px; }
+  main { max-width:840px; margin:40px auto 20px; padding:0 22px; }
   .hero { overflow:hidden; border:1px solid var(--line); border-radius:22px; background:rgba(18,22,35,.36);
           box-shadow:0 18px 48px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.08);
           backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur); }
-  video { display:block; width:100%; height:min(360px, 52vw); object-fit:cover; background:#090c14; }
+  .anim { display:block; width:100%; aspect-ratio:16/9; height:auto; flex-shrink:0; object-fit:cover; background:#090c14; }
   .content { padding:24px 28px 28px; }
   .title { display:flex; align-items:center; gap:14px; margin-bottom:12px; }
   .title img { width:54px; height:54px; border-radius:13px; box-shadow:0 8px 24px rgba(0,0,0,.35); }
@@ -34,17 +31,19 @@
   dl { display:grid; grid-template-columns:110px 1fr; gap:8px 18px; margin:24px 0 0; padding-top:20px; border-top:1px solid var(--line-soft); }
   dt { color:var(--muted); } dd { margin:0; }
   a { color:var(--accent); }
+  .hero { position:relative; }
+  .close-x { position:absolute; top:12px; right:12px; z-index:4; width:28px; height:28px; padding:0; border-radius:50%;
+             display:flex; align-items:center; justify-content:center; font-size:15px; line-height:1;
+             background:rgba(20,24,38,.55); border:1px solid rgba(255,255,255,.22); color:rgba(255,255,255,.85);
+             backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  .close-x:hover { background:rgba(60,66,92,.75); border-color:rgba(255,255,255,.45); }
 </style>
 </head>
 <body>
-<header>
-  <h1>About</h1>
-  <span style="flex:1"></span>
-  <a class="button" href="index.html">Back to calendar</a>
-</header>
 <main>
   <section class="hero">
-    <video src="calendarweaver.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
+    <button class="close-x" id="close" type="button" title="Close" aria-label="Close">&times;</button>
+    <img class="anim" src="calendarweaver-anim.webp" alt="CalendarWeaveR animation">
     <div class="content">
       <div class="title">
         <img src="icon.png" alt="CalendarWeaveR icon">
@@ -72,7 +71,17 @@
     });
   }
 
-installWindowDragRegion(document.querySelector("header"));
+installWindowDragRegion(document.body);
+function closeWindow() {
+  if (window.__TAURI__ && window.__TAURI__.core) {
+    window.__TAURI__.core.invoke("close_window").catch(function () {});
+  }
+}
+document.getElementById("close").addEventListener("click", closeWindow);
+document.addEventListener("keydown", function (e) {
+  if (e.key === "Escape") closeWindow();
+});
+
 if (window.__TAURI__ && window.__TAURI__.core) {
   window.__TAURI__.core.invoke("about_info").then(function (info) {
     if (info && info.version) {

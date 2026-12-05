@@ -17,7 +17,7 @@
   section { width:100%; display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--line); border-radius:24px;
             background:rgba(18,22,35,.38); backdrop-filter:var(--glass-blur); -webkit-backdrop-filter:var(--glass-blur);
             box-shadow:0 22px 60px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.08); }
-  video { width:100%; aspect-ratio:16/9; display:block; background:#080b13; }
+  .anim { width:100%; aspect-ratio:16/9; height:auto; display:block; flex-shrink:0; background:#080b13; }
   .copy { flex:1; padding:22px 26px 24px; text-align:center; }
   img { width:58px; height:58px; border-radius:14px; box-shadow:0 8px 26px rgba(0,0,0,.35); }
   h1 { margin:12px 0 6px; font-size:28px; letter-spacing:-.03em; }
@@ -29,7 +29,7 @@
 </head>
 <body>
 <main><section>
-  <video src="calendarweaver.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture controlslist="nodownload nofullscreen noremoteplayback"></video>
+  <img class="anim" src="calendarweaver-anim.webp" alt="CalendarWeaveR animation">
   <div class="copy">
     <img src="icon.png" alt="CalendarWeaveR icon">
     <h1>Welcome to CalendarWeaveR</h1>
