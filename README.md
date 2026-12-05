@@ -27,6 +27,13 @@ Rust/Tauri v2 macOS rewrite of the local-only CalWeave agenda. The shell is a si
 menu-bar app process with an on-demand dashboard window. There is no Python runtime and no localhost
 HTTP server; the dashboard uses typed Tauri IPC.
 
+## Privacy
+
+CalendarWeaveR is local-only. Your calendar data never leaves your Mac: there is no telemetry,
+no analytics, no accounts, and no cloud service. Network access happens only when you configure
+an ICS/webcal URL yourself (to fetch that feed), and macOS Calendar data is read on-device via
+EventKit. Web-calendar sources are read from a browser window you control; nothing is uploaded anywhere.
+
 ## Develop
 
 ```sh
@@ -76,3 +83,7 @@ re-enable Calendar and Accessibility/Device Control access once in System Settin
 Gatekeeper as a workaround.
 
 See `docs/PACKAGING.md` for the release verification checklist.
+
+## License
+
+[MIT](LICENSE) — Copyright (c) 2026 Francois Harmse. See [SECURITY.md](SECURITY.md) to report vulnerabilities.

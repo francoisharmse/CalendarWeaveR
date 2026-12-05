@@ -1,4 +1,13 @@
 #!/bin/bash
+# dev-sign.sh - LOCAL DEVELOPMENT ONLY.
+#
+# Creates a self-signed code-signing certificate in the login keychain so that
+# rebuilds keep a stable macOS TCC identity (Calendar/Accessibility grants
+# survive rebuilds). This certificate is not a distribution identity: it is
+# self-signed, its password below is not a secret (the cert only ever lives in
+# the developer's own keychain), and apps signed with it will not pass
+# Gatekeeper on other machines. End-user releases must use a Developer ID
+# Application certificate plus notarization - see docs/PACKAGING.md.
 set -euo pipefail
 CERT_NAME="${CALENDARWEAVER_DEV_CERT:-CalendarWeaveR Dev}"
 MODE="${1:-ensure}"
