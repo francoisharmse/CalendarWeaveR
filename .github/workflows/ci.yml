@@ -41,6 +41,7 @@ jobs:
         uses: rustsec/audit-check@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          working-directory: src-tauri
 
   npm-audit:
     runs-on: ubuntu-latest
@@ -62,6 +63,10 @@ jobs:
           fetch-depth: 0
 
       - name: Scan history for leaked secrets
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+        # Run the open-source gitleaks CLI directly; gitleaks-action v2
+        # requires a commercial license key.
+        run: |
+          version="8.24.3"
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${version}/gitleaks_${version}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --verbose .

@@ -21,6 +21,31 @@ fn glass_effects() -> tauri::utils::config::WindowEffectsConfig {
         .build()
 }
 
+
+/// Bring the application itself to the foreground. CalendarWeaveR is an
+/// LSUIElement menu-bar agent: `window.set_focus()` only makes a window key
+/// within the app, it does not raise the app above other applications, so
+/// windows can open behind whatever the user was doing. Windows also get
+/// media/event throttling while their app is inactive, which freezes the
+/// splash video. NSApplication activation fixes both.
+#[cfg(target_os = "macos")]
+fn activate_app(app: &AppHandle) {
+    let _ = app.run_on_main_thread(move || {
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            return;
+        };
+        let ns_app = objc2_app_kit::NSApplication::sharedApplication(mtm);
+        ns_app.activate();
+        // Belt-and-braces for accessory apps on older macOS behaviors; deprecated
+        // since macOS 14 but still functional and harmless after activate().
+        #[allow(deprecated)]
+        ns_app.activateIgnoringOtherApps(true);
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn activate_app(_app: &AppHandle) {}
+
 #[tauri::command]
 pub fn get_week(
     state: State<'_, AppState>,
@@ -353,6 +378,11 @@ pub fn start_window_drag() -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn close_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn about_info() -> Value {
     json!({
         "name": "CalendarWeaveR",
@@ -368,15 +398,17 @@ pub fn show_about(app: &AppHandle) -> Result<(), String> {
         window
             .eval("location.href = 'about.html'")
             .map_err(|e| e.to_string())?;
+        activate_app(app);
         let _ = window.unminimize();
         let _ = window.show();
         window.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
     }
+    activate_app(app);
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("about.html".into()))
         .title("About CalendarWeaveR")
-        .inner_size(940.0, 820.0)
-        .min_inner_size(680.0, 600.0);
+        .inner_size(940.0, 1030.0)
+        .min_inner_size(680.0, 950.0);
     #[cfg(target_os = "macos")]
     let builder = builder
         .transparent(true)
@@ -403,11 +435,13 @@ pub fn show_splash_if_first_run(app: &AppHandle, state: &AppState) -> Result<boo
 
 pub fn show_splash(app: &AppHandle, state: &AppState) -> Result<(), String> {
     if let Some(window) = app.get_webview_window("splash") {
+        activate_app(app);
         let _ = window.unminimize();
         let _ = window.show();
         window.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
     }
+    activate_app(app);
     let builder = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash.html".into()))
         .title("Welcome to CalendarWeaveR")
         .inner_size(620.0, 650.0)
@@ -473,15 +507,17 @@ pub fn show_week_view(app: &AppHandle, section: Option<&str>) -> Result<(), Stri
             hash, hash
         );
         let _ = window.eval(&script);
+        activate_app(app);
         let _ = window.unminimize();
         let _ = window.show();
         window.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
     }
     let url = format!("index.html{hash}");
+    activate_app(app);
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(url.into()))
         .title("CalendarWeaveR")
-        .inner_size(1180.0, 780.0)
+        .inner_size(1180.0, 1000.0)
         .min_inner_size(720.0, 480.0);
     #[cfg(target_os = "macos")]
     let builder = builder
@@ -500,11 +536,13 @@ pub fn show_help(app: &AppHandle) -> Result<(), String> {
         window
             .eval("location.href = 'help.html'")
             .map_err(|e| e.to_string())?;
+        activate_app(app);
         let _ = window.unminimize();
         let _ = window.show();
         window.set_focus().map_err(|e| e.to_string())?;
         return Ok(());
     }
+    activate_app(app);
     let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("help.html".into()))
         .title("CalendarWeaveR Help")
         .inner_size(980.0, 760.0)
