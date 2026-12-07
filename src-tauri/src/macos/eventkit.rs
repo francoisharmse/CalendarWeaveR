@@ -245,7 +245,10 @@ pub fn fetch_events(
             let Some(filter) = filter_by_id.get(&id) else {
                 continue;
             };
-            if filter.skip_free && event.availability() == EKEventAvailability::Free {
+            // skip_free targets noise like self-blocked focus time. All-day events
+            // (birthdays, holidays, vacations) are availability=free by nature, so
+            // applying skip_free to them would hide them entirely — exempt them.
+            if filter.skip_free && !event.isAllDay() && event.availability() == EKEventAvailability::Free {
                 continue;
             }
             if skip_declined && declined_by_me(&event) {
