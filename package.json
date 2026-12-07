@@ -6,7 +6,8 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
-    "package": "bash scripts/package-dmg.sh"
+    "package": "bash scripts/package-dmg.sh",
+    "test": "node --test \"frontend/**/*.test.js\""
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.13.0"
