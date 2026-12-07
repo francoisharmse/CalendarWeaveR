@@ -1,3 +1,4 @@
+# NOTE: duplicated at .cargo/audit.toml (repo root) — keep both in sync; see that file for why.
 [advisories]
 # Ignored unmaintained-crate advisories, with justification per entry.
 # None of these are exploitable vulnerabilities; they are maintenance-status notices.
