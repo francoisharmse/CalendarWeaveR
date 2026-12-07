@@ -1,0 +1,3 @@
+- Never read the same file twice in one task. Summarize findings immediately after reading a file.
+- When reading large files (>300 lines), read only the relevant function line ranges rather than the entire file.
+- If context usage exceeds 50%, finish the current step and immediately call `new_task` with a structured summary of: (1) modified files, (2) key findings/line numbers, and (3) exact next steps.

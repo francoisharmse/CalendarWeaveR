@@ -22,7 +22,7 @@ pub struct IcsCache {
     #[serde(default)]
     pub fetched_at: Option<String>,
     #[serde(default)]
-    pub blocks: Vec<[String; 3]>,
+    pub blocks: Vec<Vec<String>>,
     #[serde(default)]
     pub last_error: Option<String>,
 }
@@ -38,9 +38,13 @@ fn local_from_naive(naive: chrono::NaiveDateTime) -> Option<DateTime<Local>> {
         .or_else(|| Local.from_local_datetime(&naive).earliest())
 }
 
+fn date_to_local_midnight(date: chrono::NaiveDate) -> Option<DateTime<Local>> {
+    local_from_naive(date.and_time(chrono::NaiveTime::MIN))
+}
+
 fn perhaps_to_local(value: DatePerhapsTime) -> Option<DateTime<Local>> {
     match value {
-        DatePerhapsTime::Date(_) => None, // all-day events are deliberately skipped
+        DatePerhapsTime::Date(date) => date_to_local_midnight(date),
         DatePerhapsTime::DateTime(CalendarDateTime::Floating(naive)) => local_from_naive(naive),
         DatePerhapsTime::DateTime(CalendarDateTime::Utc(dt)) => Some(dt.with_timezone(&Local)),
         DatePerhapsTime::DateTime(CalendarDateTime::WithTimezone { date_time, tzid }) => {
@@ -53,8 +57,12 @@ fn perhaps_to_local(value: DatePerhapsTime) -> Option<DateTime<Local>> {
     }
 }
 
-fn event_start_end(event: &IcsEvent) -> Option<(DateTime<Local>, DateTime<Local>)> {
-    let start = perhaps_to_local(event.get_start()?)?;
+/// Returns (start, end, all_day). Date-only DTSTART marks an all-day event; its
+/// DTEND is exclusive per RFC 5545, and a missing end means a single day.
+fn event_start_end(event: &IcsEvent) -> Option<(DateTime<Local>, DateTime<Local>, bool)> {
+    let start_value = event.get_start()?;
+    let all_day = matches!(start_value, DatePerhapsTime::Date(_));
+    let start = perhaps_to_local(start_value)?;
     let end = if let Some(end) = event.get_end().and_then(perhaps_to_local) {
         end
     } else if let Some(duration) = event
@@ -62,10 +70,12 @@ fn event_start_end(event: &IcsEvent) -> Option<(DateTime<Local>, DateTime<Local>
         .and_then(parse_ics_duration)
     {
         start + duration
+    } else if all_day {
+        start + Duration::days(1)
     } else {
         start
     };
-    Some((start, end))
+    Some((start, end, all_day))
 }
 
 /// Small RFC duration parser for the common PnW/PnDTnHnM forms used in VEVENTs.
@@ -149,16 +159,29 @@ fn recurrence_property_line(property: &icalendar::Property) -> String {
 
 /// Build an RRuleSet string ourselves so EXRULE lines survive too. This is intentionally
 /// small and isolated: all recurrence-crate interaction is concentrated here.
+/// The rrule crate expects datetime-shaped DTSTART values; date-only all-day
+/// events (YYYYMMDD) are normalized to midnight so recurrence expansion works.
+fn normalize_dtstart_value(value: &str) -> String {
+    if value.len() == 8 && value.bytes().all(|b| b.is_ascii_digit()) {
+        // Explicit UTC anchor: without it the rrule crate treats the floating
+        // datetime as local time, which shifts all-day occurrences off their date.
+        format!("{value}T000000Z")
+    } else {
+        value.to_string()
+    }
+}
+
 fn recurrence_set_for_event(event: &IcsEvent) -> Result<rrule::RRuleSet, String> {
     let mut text = String::new();
     let dtstart = event
         .properties()
         .get("DTSTART")
         .ok_or_else(|| "missing DTSTART".to_string())?;
+    let dtstart_value = normalize_dtstart_value(dtstart.value());
     if let Some(tzid) = dtstart.params().get("TZID") {
-        let _ = writeln!(text, "DTSTART;TZID={}:{}", tzid.value(), dtstart.value());
+        let _ = writeln!(text, "DTSTART;TZID={}:{}", tzid.value(), dtstart_value);
     } else {
-        let _ = writeln!(text, "DTSTART:{}", dtstart.value());
+        let _ = writeln!(text, "DTSTART:{}", dtstart_value);
     }
 
     let has_rrule = event.property_value("RRULE").is_some();
@@ -258,19 +281,22 @@ struct OverrideEvent {
     end: DateTime<Local>,
     status: String,
     cancelled: bool,
+    all_day: bool,
 }
 
 fn override_event(event: &IcsEvent) -> Option<OverrideEvent> {
     let recurrence_start = perhaps_to_local(event.get_recurrence_id()?)?;
     // Cancelled overrides occasionally omit DTSTART/DTEND; the recurrence key alone is enough
     // to suppress that instance. Non-cancelled overrides normally carry both.
-    let (start, end) = event_start_end(event).unwrap_or((recurrence_start, recurrence_start));
+    let (start, end, all_day) = event_start_end(event)
+        .unwrap_or((recurrence_start, recurrence_start, false));
     Some(OverrideEvent {
         recurrence_key: recurrence_start.timestamp(),
         start,
         end,
         status: busy_status(event),
         cancelled: cancelled(event),
+        all_day,
     })
 }
 
@@ -305,7 +331,7 @@ pub fn parse_ics_blocks(
             if cancelled(master) {
                 continue;
             }
-            let Some((master_start, master_end)) = event_start_end(master) else {
+            let Some((master_start, master_end, all_day)) = event_start_end(master) else {
                 continue;
             };
             let duration = (master_end - master_start).max(Duration::zero());
@@ -318,6 +344,7 @@ pub fn parse_ics_blocks(
                             start: master_start,
                             end: master_end,
                             status,
+                            all_day,
                         });
                     }
                     continue;
@@ -341,6 +368,12 @@ pub fn parse_ics_blocks(
                 }
                 let key = (uid.clone(), original_start.timestamp());
                 let mut start = original_start;
+                if all_day {
+                    // The rrule expansion is anchored at UTC midnight; the event must
+                    // cover the whole local day, so re-anchor to local midnight of that date.
+                    let date = occurrence.naive_utc().date();
+                    start = date_to_local_midnight(date).unwrap_or(original_start);
+                }
                 let mut end = start + duration;
                 let mut instance_status = status.clone();
                 let mut skip = false;
@@ -359,6 +392,7 @@ pub fn parse_ics_blocks(
                         start,
                         end,
                         status: instance_status,
+                        all_day,
                     });
                 }
             }
@@ -378,6 +412,7 @@ pub fn parse_ics_blocks(
                 start: replacement.start,
                 end: replacement.end,
                 status: replacement.status.clone(),
+                all_day: replacement.all_day,
             });
         }
     }
@@ -411,11 +446,15 @@ pub fn cache_expanded_blocks(
         blocks: blocks
             .iter()
             .map(|block| {
-                [
+                let mut row = vec![
                     local_datetime_to_string(block.start),
                     local_datetime_to_string(block.end),
                     block.status.clone(),
-                ]
+                ];
+                if block.all_day {
+                    row.push("allday".into());
+                }
+                row
             })
             .collect(),
         last_error: None,
@@ -482,20 +521,27 @@ pub fn fetch_ics(source: &Source, data_dir: &Path, first: NaiveDate, ndays: usiz
     let (range_start, range_end) = range_bounds(first, ndays);
     let mut events = Vec::new();
     for raw in &cache.blocks {
+        if raw.len() < 3 {
+            continue;
+        }
         let (Ok(start), Ok(end)) = (parse_local_datetime(&raw[0]), parse_local_datetime(&raw[1]))
         else {
             continue;
         };
         let status = &raw[2];
+        let all_day = raw.get(3).map(|v| v == "allday").unwrap_or(false);
         if end > range_start && start < range_end && !(source.skip_free && status == "free") {
-            events.push(Event::new(
-                start,
-                end,
-                source.label.clone(),
-                source.color.clone(),
-                source.key(),
-                status == "tentative",
-            ));
+            events.push(
+                Event::new(
+                    start,
+                    end,
+                    source.label.clone(),
+                    source.color.clone(),
+                    source.key(),
+                    status == "tentative",
+                )
+                .with_all_day(all_day),
+            );
         }
     }
     let mut notices = Vec::new();
@@ -562,6 +608,36 @@ mod tests {
             .map(|b| b.start.format("%m-%d %H:%M").to_string())
             .collect();
         assert_eq!(times, ["12-01 09:00", "12-02 11:00", "12-03 09:00"]);
+    }
+
+    #[test]
+    fn all_day_single_event_is_included() {
+        let feed = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:ad1\r\nDTSTART;VALUE=DATE:20261205\r\nDTEND;VALUE=DATE:20261206\r\nSUMMARY:Weekend event\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let start = parse_local_datetime("2026-11-30T00:00:00+00:00").unwrap();
+        let end = parse_local_datetime("2026-12-10T00:00:00+00:00").unwrap();
+        let blocks = parse_ics_blocks(feed, start, end).unwrap();
+        assert_eq!(blocks.len(), 1);
+        assert!(blocks[0].all_day);
+        assert_eq!(blocks[0].start.format("%H:%M").to_string(), "00:00");
+        // whole day: midnight to midnight
+        assert_eq!((blocks[0].end - blocks[0].start).num_hours(), 24);
+    }
+
+    #[test]
+    fn all_day_recurring_event_expands_per_local_day() {
+        let feed = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:ad2\r\nDTSTART;VALUE=DATE:20261201\r\nRRULE:FREQ=DAILY;COUNT=3\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let start = parse_local_datetime("2026-11-30T00:00:00+00:00").unwrap();
+        let end = parse_local_datetime("2026-12-10T00:00:00+00:00").unwrap();
+        let blocks = parse_ics_blocks(feed, start, end).unwrap();
+        let starts: Vec<String> = blocks
+            .iter()
+            .map(|b| b.start.format("%Y-%m-%d %H:%M").to_string())
+            .collect();
+        assert_eq!(
+            starts,
+            ["2026-12-01 00:00", "2026-12-02 00:00", "2026-12-03 00:00"]
+        );
+        assert!(blocks.iter().all(|b| b.all_day));
     }
 
     #[test]

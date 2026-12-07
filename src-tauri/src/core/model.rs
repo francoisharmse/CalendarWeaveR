@@ -64,6 +64,8 @@ pub struct Block {
     pub end: DateTime<Local>,
     /// busy | tentative | free | other
     pub status: String,
+    #[serde(default)]
+    pub all_day: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,6 +134,8 @@ pub struct Event {
     pub color: String,
     pub source: String,
     pub tentative: bool,
+    #[serde(default)]
+    pub all_day: bool,
     pub overlap: bool,
     pub overlaps_with: Vec<String>,
 }
@@ -152,12 +156,21 @@ impl Event {
             color: color.into(),
             source: source.into(),
             tentative,
+            all_day: false,
             overlap: false,
             overlaps_with: Vec::new(),
         }
     }
 
+    pub fn with_all_day(mut self, all_day: bool) -> Self {
+        self.all_day = all_day;
+        self
+    }
+
     pub fn time_range(&self, day: Option<NaiveDate>) -> String {
+        if self.all_day {
+            return "all day".to_string();
+        }
         let (mut start, mut end) = (self.start, self.end);
         let mut end_text = None;
         if let Some(day) = day {
@@ -258,6 +271,9 @@ pub fn finalize(events: Vec<Event>) -> Vec<Event> {
         for j in (i + 1)..unique.len() {
             if unique[j].start >= unique[i].end {
                 break;
+            }
+            if unique[i].all_day || unique[j].all_day {
+                continue;
             }
             if unique[i].start < unique[j].end {
                 let bi = unique[j].label.clone();

@@ -50,6 +50,7 @@ pub struct AgendaEvent {
     pub color: String,
     pub source: String,
     pub tentative: bool,
+    pub all_day: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]

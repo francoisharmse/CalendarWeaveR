@@ -235,7 +235,7 @@ pub fn fetch_events(
     for i in 0..events.count() {
         let event = events.objectAtIndex(i);
         unsafe {
-            if event.isAllDay() || event.status() == EKEventStatus::Canceled {
+            if event.status() == EKEventStatus::Canceled {
                 continue;
             }
             let Some(calendar) = event.calendar() else {
@@ -261,6 +261,7 @@ pub fn fetch_events(
                     color: filter.color.clone(),
                     source: filter.key.clone(),
                     tentative: event.availability() == EKEventAvailability::Tentative,
+                    all_day: event.isAllDay(),
                 });
             }
         }
