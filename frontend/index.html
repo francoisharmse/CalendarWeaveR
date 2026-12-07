@@ -198,6 +198,10 @@
   </div>
 </dialog>
 
+<script type="module">
+  import { refreshSyncTarget } from "./synctarget.js";
+  window.refreshSyncTarget = refreshSyncTarget;
+</script>
 <script>
 (function () {
   "use strict";
@@ -516,9 +520,9 @@
 
   function refresh() {
     var btn = $("#refresh");
-    var target = view === "month"
-      ? { sync_view: "month", sync_date: isoDate(monthCursor) }
-      : { sync_view: showWeekend ? "week" : "workweek", sync_date: isoDate(weekStart) };
+    var target = window.refreshSyncTarget
+      ? window.refreshSyncTarget(view, view === "month" ? monthCursor : weekStart)
+      : { sync_view: "month", sync_date: isoDate(view === "month" ? monthCursor : weekStart) };
     btn.disabled = true; btn.textContent = "Reading…";
     return api("/api/refresh", Object.assign({ open_missing: true }, target)).then(function (j) {
       return load().then(function () {

@@ -170,6 +170,19 @@ fn debug_web() {
             Err(err) => println!("controls_error={err}"),
         }
     }
+    if std::env::args().any(|arg| arg == "--debug-web-month-picker") {
+        match macos::axreader::debug_month_picker(
+            &source.browser,
+            source.window_title_contains.as_deref(),
+        ) {
+            Ok(lines) => {
+                for line in lines {
+                    println!("picker={line}");
+                }
+            }
+            Err(err) => println!("picker_error={err}"),
+        }
+    }
     let args: Vec<String> = std::env::args().collect();
     let Some(index) = args.iter().position(|arg| arg == "--debug-web-sync") else {
         return;

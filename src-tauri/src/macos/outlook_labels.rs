@@ -75,6 +75,12 @@ pub fn parse_month_year(text: &str) -> Option<(i32, u32)> {
     Some((year.parse().ok()?, month_number(month)?))
 }
 
+/// Month number for a bare month name (English full/abbreviated, Dutch full),
+/// as used by Outlook Web's go-to-month picker buttons.
+pub fn month_name_number(name: &str) -> Option<u32> {
+    month_number(name)
+}
+
 pub fn month_grid_days(year: i32, month: u32) -> HashSet<NaiveDate> {
     crate::core::outllabels::month_grid_days(year, month)
         .into_iter()

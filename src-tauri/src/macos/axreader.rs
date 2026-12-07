@@ -386,11 +386,14 @@ fn view_key(view: WebCalendarView) -> u16 {
 
 /// Move an already-visible Outlook Web calendar to the same period as the
 /// dashboard. View selection uses Outlook Web's documented Shift+Alt+2/3/4
-/// shortcuts. Period navigation prefers the standard previous/next buttons in
-/// Outlook's own toolbar: keyboard shortcuts only reach the page when it already
-/// has keyboard focus, while the toolbar buttons are reliably exposed through
-/// accessibility. Mouse clicks are bounded to the raised calendar window and are
-/// only used for manual dashboard refreshes.
+/// shortcuts. Month-to-month navigation prefers Outlook Web's go-to-month
+/// control (the month/year toolbar heading) over repeated stepping; the
+/// standard previous/next toolbar buttons correct any remainder or serve as
+/// fallback when the picker does not behave as expected. Keyboard shortcuts
+/// are the last resort: they only reach the page when it already has keyboard
+/// focus, while the toolbar buttons are reliably exposed through accessibility.
+/// Mouse clicks are bounded to the raised calendar window and are only used
+/// for manual dashboard refreshes.
 fn navigate_browser_calendar(
     browser: &str,
     window_title_contains: Option<&str>,
@@ -439,6 +442,7 @@ fn navigate_browser_calendar(
     let today = Local::now().date_naive();
     let mut last_result = None;
     let mut use_global_view_key = true;
+    let mut picker_attempted = false;
     for _round in 0..4 {
         let deadline = Instant::now() + StdDuration::from_secs(6);
         let result = scan_window(window.clone(), today, deadline);
@@ -475,6 +479,16 @@ fn navigate_browser_calendar(
                 "target {} is too far from the visible Outlook Web period",
                 target.describe()
             )));
+        }
+        // Month targets prefer Outlook Web's go-to-month control: one picker
+        // jump replaces any number of previous/next steps. The measured loop
+        // below verifies the result and corrects any remainder with the
+        // standard period buttons, so a picker failure costs one extra round.
+        if target.view == WebCalendarView::Month && !picker_attempted {
+            picker_attempted = true;
+            if attempt_month_picker_jump(&window, pid, target) {
+                continue;
+            }
         }
         let forward = diff > 0;
         for _ in 0..diff.abs() {
@@ -723,6 +737,155 @@ fn click_today_button(window: &AXUIElement) -> bool {
     click_button_matching(window, today_label_matches)
 }
 
+const KEY_ESCAPE: u16 = 53;
+
+/// The go-to-month entry control: Outlook Web's month/year toolbar heading is a
+/// button such as "December 2026, select to change the month" (or the Dutch
+/// equivalent with "selecteer"). "select" is a substring of both the English
+/// and Dutch phrasings, so one test covers both localizations.
+fn month_picker_heading_matches(label: &str) -> bool {
+    parse_month_year(label).is_some() && label.to_ascii_lowercase().contains("select")
+}
+
+/// A month button inside the go-to-month picker: a bare month name, optionally
+/// followed by a 4-digit year — "December", "December 2026", "december 2026".
+/// Returns (month, year).
+fn bare_month_button(label: &str) -> Option<(u32, Option<i32>)> {
+    let mut parts = label.split_whitespace();
+    let month = crate::macos::outlook_labels::month_name_number(parts.next()?)?;
+    let year = match parts.next() {
+        None => None,
+        Some(token) => Some(token.parse::<i32>().ok().filter(|y| (2000..=2100).contains(y))?),
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    Some((month, year))
+}
+
+fn year_nav_label_matches(label: &str, forward: bool) -> bool {
+    let label = label.trim_start().to_ascii_lowercase();
+    let (en, nl) = if forward {
+        (["next year"].as_slice(), ["volgend jaar", "volgende jaar"].as_slice())
+    } else {
+        (["previous year"].as_slice(), ["vorig jaar", "vorige jaar"].as_slice())
+    };
+    en.iter().chain(nl.iter()).any(|phrase| label.contains(phrase))
+}
+
+/// Privacy-filtered scan of the go-to-month picker: only month numbers, years,
+/// and navigation-button presence escape; label text is dropped in-place.
+#[derive(Default)]
+struct PickerControls {
+    /// (month, optional explicit year, element) for bare month buttons found.
+    month_buttons: Vec<(u32, Option<i32>, CFRetained<AXUIElement>)>,
+    /// Bare 4-digit years shown in headings/static text — the picker's year.
+    years: Vec<i32>,
+}
+
+fn scan_picker_controls(window: &AXUIElement) -> PickerControls {
+    let mut out = PickerControls::default();
+    let mut stack = vec![CFRetained::from(window)];
+    let mut visited = 0usize;
+    while let Some(element) = stack.pop() {
+        if visited >= MAX_ELEMENTS {
+            break;
+        }
+        visited += 1;
+        let role = string_attribute(&element, "AXRole").unwrap_or_default();
+        if role == "AXButton" {
+            if let Some(label) = first_string(&element, &["AXDescription", "AXTitle"]) {
+                if parse_event_label(&label).is_none() && !looks_like_unparsed_event(&label) {
+                    if let Some((month, year)) = bare_month_button(label.trim()) {
+                        out.month_buttons.push((month, year, element.clone()));
+                    } else if let Ok(year) = label.trim().parse::<i32>() {
+                        if (2000..=2100).contains(&year) {
+                            out.years.push(year);
+                        }
+                    }
+                }
+            }
+        } else if matches!(role.as_str(), "AXStaticText" | "AXHeading") {
+            if let Some(text) = first_string(&element, &["AXValue", "AXTitle", "AXDescription"]) {
+                if let Ok(year) = text.trim().parse::<i32>() {
+                    if (2000..=2100).contains(&year) {
+                        out.years.push(year);
+                    }
+                }
+            }
+        }
+        stack.extend(children(&element));
+    }
+    out
+}
+
+/// Navigate month-to-month with Outlook Web's go-to-month control rather than
+/// repeated previous/next clicks: open the month/year toolbar heading, step the
+/// picker's year when needed, and click the target month directly. Every step
+/// is verified by rescanning; any surprise closes the picker with Escape and
+/// returns false so the caller falls back to the standard period buttons.
+fn attempt_month_picker_jump(
+    window: &CFRetained<AXUIElement>,
+    pid: libc::pid_t,
+    target: &WebSyncTarget,
+) -> bool {
+    let Some(heading) = find_standard_button(window, month_picker_heading_matches) else {
+        return false;
+    };
+    if !click_element_center(window, &heading) {
+        return false;
+    }
+    std::thread::sleep(StdDuration::from_millis(700));
+
+    let close_and_fail = |pid: libc::pid_t| {
+        let _ = press_key(pid, KEY_ESCAPE, false, false);
+        std::thread::sleep(StdDuration::from_millis(250));
+        false
+    };
+
+    let controls = scan_picker_controls(window);
+    // A real picker offers most months of a year; anything less is not a
+    // layout this implementation understands.
+    if controls.month_buttons.len() < 6 {
+        return close_and_fail(pid);
+    }
+
+    let target_year = target.date.year();
+    let target_month = target.date.month();
+
+    // Step the picker year when it is explicit and different. Year navigation
+    // buttons are re-found for every click because Outlook rebuilds the picker
+    // tree while it redraws, same as the main grid.
+    for _ in 0..4 {
+        let current_year = scan_picker_controls(window).years.into_iter().max();
+        match current_year {
+            Some(year) if year != target_year => {
+                let forward = target_year > year;
+                if !click_button_matching(window, |label| year_nav_label_matches(label, forward)) {
+                    return close_and_fail(pid);
+                }
+                std::thread::sleep(StdDuration::from_millis(350));
+            }
+            _ => break,
+        }
+    }
+
+    let controls = scan_picker_controls(window);
+    let button = controls.month_buttons.iter().find(|(month, year, _)| {
+        // Bare month buttons live in the picker's displayed year (stepped to
+        // the target year above); explicit-year buttons must match exactly.
+        *month == target_month && (year.is_none() || *year == Some(target_year))
+    });
+    let Some((_, _, element)) = button else {
+        return close_and_fail(pid);
+    };
+    if !click_element_center(window, element) {
+        return close_and_fail(pid);
+    }
+    std::thread::sleep(StdDuration::from_millis(900));
+    true
+}
+
 fn result_is_month_shaped(result: &WebReadResult) -> bool {
     if let Some(view) = result.outlook_view {
         return view == WebCalendarView::Month;
@@ -803,6 +966,65 @@ pub fn debug_navigation_labels(
     labels.sort();
     labels.dedup();
     Ok(labels)
+}
+
+/// Privacy-filtered probe of the go-to-month picker: clicks the month/year
+/// toolbar heading and reports only what the picker scan understands — month
+/// numbers, years, year-navigation presence — never label text. Used by the
+/// --debug-web-month-picker CLI flag to verify the picker structure live.
+pub fn debug_month_picker(
+    browser: &str,
+    window_title_contains: Option<&str>,
+) -> Result<Vec<String>> {
+    let needle = window_title_contains.map(str::to_ascii_lowercase);
+    let Some((_, _, window)) = calendar_window_refs(browser, StdDuration::from_secs(8))?
+        .into_iter()
+        .find(|(title, _, _)| {
+            needle
+                .as_ref()
+                .is_none_or(|needle| title.to_ascii_lowercase().contains(needle))
+        })
+    else {
+        return Err(MacOsError::CalendarNotVisible(format!(
+            "no Outlook calendar found in the front tab of any {browser} window"
+        )));
+    };
+    let app = browser_running_application(browser)?;
+    let _ = focus_window(&app, &window);
+
+    let mut lines = Vec::new();
+    let Some(heading) = find_standard_button(&window, month_picker_heading_matches) else {
+        lines.push("heading_button=not-found".to_string());
+        return Ok(lines);
+    };
+    lines.push("heading_button=found".to_string());
+    if !click_element_center(&window, &heading) {
+        lines.push("heading_click=failed".to_string());
+        return Ok(lines);
+    }
+    std::thread::sleep(StdDuration::from_millis(900));
+
+    let controls = scan_picker_controls(&window);
+    lines.push(format!("picker_month_buttons={}", controls.month_buttons.len()));
+    let mut months: Vec<String> = controls
+        .month_buttons
+        .iter()
+        .map(|(month, year, _)| match year {
+            Some(year) => format!("{month}/{year}"),
+            None => format!("{month}"),
+        })
+        .collect();
+    months.sort();
+    lines.push(format!("picker_months={}", months.join(",")));
+    lines.push(format!("picker_years={:?}", controls.years));
+    lines.push(format!(
+        "year_nav_next={} year_nav_prev={}",
+        find_standard_button(&window, |l| year_nav_label_matches(l, true)).is_some(),
+        find_standard_button(&window, |l| year_nav_label_matches(l, false)).is_some()
+    ));
+    // Close the picker again so the probe leaves Outlook as it found it.
+    let _ = press_key(app.processIdentifier(), KEY_ESCAPE, false, false);
+    Ok(lines)
 }
 
 pub fn list_calendar_windows(browser: &str) -> Result<Vec<BrowserWindowSummary>> {
@@ -963,6 +1185,66 @@ mod tests {
         };
         assert_eq!(navigation_difference(&result, &target), Some(-2));
         assert!(target_view_shape_matches(&result, &target));
+    }
+
+    #[test]
+    fn matches_month_picker_heading_in_both_languages() {
+        assert!(month_picker_heading_matches(
+            "December 2026, select to change the month"
+        ));
+        assert!(month_picker_heading_matches(
+            "2026 December, select to change the month"
+        ));
+        assert!(month_picker_heading_matches(
+            "december 2026, selecteer om de maand te wijzigen"
+        ));
+        // Plain grid headings are not clickable picker controls.
+        assert!(!month_picker_heading_matches("December 2026"));
+        assert!(!month_picker_heading_matches("go to next month"));
+    }
+
+    #[test]
+    fn parses_bare_month_buttons() {
+        assert_eq!(bare_month_button("December"), Some((12, None)));
+        assert_eq!(bare_month_button("December 2026"), Some((12, Some(2026))));
+        assert_eq!(bare_month_button("december 2026"), Some((12, Some(2026))));
+        assert_eq!(bare_month_button("januari"), Some((1, None)));
+        assert_eq!(bare_month_button("Dec 2027"), Some((12, Some(2027))));
+        // Not month buttons: weekdays, day cells, headings with extra text.
+        assert_eq!(bare_month_button("December 2026, select to change the month"), None);
+        assert_eq!(bare_month_button("4 december"), None);
+        assert_eq!(bare_month_button("next month"), None);
+    }
+
+    #[test]
+    fn matches_year_navigation_labels() {
+        assert!(year_nav_label_matches("go to next year", true));
+        assert!(year_nav_label_matches("previous year", false));
+        assert!(year_nav_label_matches("ga naar volgend jaar", true));
+        assert!(year_nav_label_matches("vorige jaar", false));
+        assert!(!year_nav_label_matches("go to next month", true));
+        assert!(!year_nav_label_matches("go to previous month", false));
+    }
+
+    #[test]
+    fn month_target_normalizes_any_day_to_its_month() {
+        // FRA-5: any displayed date within a month yields the same month index,
+        // so a refresh always syncs the containing month regardless of the day.
+        let first = WebSyncTarget {
+            view: WebCalendarView::Month,
+            date: date("2026-12-01"),
+        };
+        let mid = WebSyncTarget {
+            view: WebCalendarView::Month,
+            date: date("2026-12-15"),
+        };
+        let last = WebSyncTarget {
+            view: WebCalendarView::Month,
+            date: date("2026-12-31"),
+        };
+        assert_eq!(first.month_index(), mid.month_index());
+        assert_eq!(mid.month_index(), last.month_index());
+        assert_eq!(first.describe(), "December 2026");
     }
 
     #[test]
