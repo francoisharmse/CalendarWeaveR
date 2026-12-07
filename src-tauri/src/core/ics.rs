@@ -530,7 +530,10 @@ pub fn fetch_ics(source: &Source, data_dir: &Path, first: NaiveDate, ndays: usiz
         };
         let status = &raw[2];
         let all_day = raw.get(3).map(|v| v == "allday").unwrap_or(false);
-        if end > range_start && start < range_end && !(source.skip_free && status == "free") {
+        if end > range_start
+            && start < range_end
+            && !(source.skip_free && status == "free" && !all_day)
+        {
             events.push(
                 Event::new(
                     start,
