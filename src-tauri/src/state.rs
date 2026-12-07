@@ -278,6 +278,7 @@ impl AppState {
                             event.source,
                             event.tentative,
                         )
+                        .with_all_day(event.all_day)
                     })
                     .collect(),
             ),
@@ -366,6 +367,7 @@ fn convert_web_result(native: crate::macos::types::WebReadResult) -> ReadResult 
                 start: block.start,
                 end: block.end,
                 status: block.status.as_str().into(),
+                all_day: false,
             })
             .collect(),
         days: native.days.into_iter().collect::<BTreeSet<_>>(),

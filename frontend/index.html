@@ -82,6 +82,11 @@
   .nowline { position:absolute; left:0; right:0; height:2px; background:var(--bad); z-index:4; pointer-events:none;
              box-shadow:0 0 8px rgba(255,69,58,.7); }
   .nowline::before { content:""; position:absolute; left:-4px; top:-3px; width:8px; height:8px; border-radius:50%; background:var(--bad); }
+  .adev { display:block; border-radius:5px; padding:0 4px; margin-top:2px; font-size:10px; line-height:1.6; font-weight:400;
+          background:color-mix(in srgb, var(--c) 32%, rgba(12,16,27,.72)); border-left:3px solid var(--c);
+          color:rgba(240,242,255,.9); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .adev.tentative { border-left-style:dashed; }
+  .adev.past { opacity:.45; }
   .nodata { position:absolute; left:3px; right:3px; top:3px; z-index:3; font-size:10px; text-align:center; color:var(--warn);
             background:rgba(80,52,5,.34); border:1px dashed rgba(255,159,10,.52); border-radius:6px; padding:1px 2px; }
   dialog { color:var(--text); border:1px solid var(--line); border-radius:18px; width:min(820px, 96vw); padding:0;
@@ -356,8 +361,10 @@
         var s = es > ds ? es : ds, t = ee < de ? ee : de;
         if (s < t || (+es === +ee && es >= ds && es < de)) {
           segs.push({ ev: e, day: i, s: s, e: t, cont: es < ds });
-          var sh = s.getHours() + s.getMinutes() / 60, eh = t <= ds ? 24 : (+t === +de ? 24 : t.getHours() + t.getMinutes() / 60);
-          h0 = Math.min(h0, Math.floor(sh)); h1 = Math.max(h1, Math.ceil(eh));
+          if (!e.all_day) {
+            var sh = s.getHours() + s.getMinutes() / 60, eh = t <= ds ? 24 : (+t === +de ? 24 : t.getHours() + t.getMinutes() / 60);
+            h0 = Math.min(h0, Math.floor(sh)); h1 = Math.max(h1, Math.ceil(eh));
+          }
         }
       }
     });
@@ -365,7 +372,7 @@
     var hours = h1 - h0, height = hours * HOUR;
     var dayLayouts = [], colWidths = [];
     for (var li = 0; li < ndays; li++) {
-      var items = layout(segs.filter(function (x) { return x.day === li; }));
+      var items = layout(segs.filter(function (x) { return x.day === li && !x.ev.all_day; }));
       var lanes = items.reduce(function (n, x) { return Math.max(n, x.lanes || 1); }, 1);
       dayLayouts.push(items);
       colWidths.push(Math.max(104, lanes * 92 + 8));
@@ -379,9 +386,18 @@
       var d = addDays(start, i), daySegs = segs.filter(function (x) { return x.day === i; });
       var nConf = daySegs.filter(function (x) { return x.ev.overlap; }).length;
       var sub = daySegs.length ? daySegs.length + " appt" + (daySegs.length > 1 ? "s" : "") : "free";
-      G.append(el("div", { class: "dayhead" + (isoDate(d) === isoDate(now) ? " today" : "") },
+      var head = el("div", { class: "dayhead" + (isoDate(d) === isoDate(now) ? " today" : "") },
         DOW[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()],
-        el("span", { class: "sub" + (nConf ? " warn" : ""), text: nConf ? sub + " · ⚠ " + nConf + " overlap" : sub })));
+        el("span", { class: "sub" + (nConf ? " warn" : ""), text: nConf ? sub + " · ⚠ " + nConf + " overlap" : sub }));
+      segs.filter(function (x) { return x.day === i && x.ev.all_day; }).forEach(function (x) {
+        var adCls = "adev" + (x.ev.tentative ? " tentative" : "");
+        var aes = new Date(x.ev.start), aee = new Date(x.ev.end);
+        if (aee <= now) adCls += " past";
+        head.append(el("div", { class: adCls, style: "--c:" + x.ev.color,
+          title: x.ev.label + "  all day" + (x.ev.tentative ? " (tentative)" : ""),
+          text: x.ev.label + (x.ev.tentative ? " ?" : "") }));
+      });
+      G.append(head);
     }
     var gutter = el("div", { class: "gutter", style: "height:" + height + "px" });
     for (var h = h0 + 1; h < h1; h++) gutter.append(el("div", { style: "top:" + ((h - h0) * HOUR) + "px", text: pad(h) + ":00" }));
@@ -480,13 +496,13 @@
         var daySegs = segs.filter(function (x) { return x.day === i; })
                           .sort(function (a, b) { return a.s - b.s || a.e - b.e; });
         daySegs.slice(0, MMAX).forEach(function (x) {
-          var cls2 = "mev" + (x.ev.tentative ? " tentative" : "") + (x.ev.overlap ? " overlap" : "");
+          var cls2 = "mev" + (x.ev.tentative ? " tentative" : "") + (x.ev.overlap ? " overlap" : "") + (x.ev.all_day ? " allday" : "");
           var es = new Date(x.ev.start), ee = new Date(x.ev.end);
           if (ee <= now) cls2 += " past";
-          var tip = x.ev.label + "  " + hm(es) + "–" + hm(ee) + (x.ev.tentative ? " (tentative)" : "") +
+          var tip = x.ev.label + "  " + (x.ev.all_day ? "all day" : hm(es) + "–" + hm(ee)) + (x.ev.tentative ? " (tentative)" : "") +
                     (x.ev.overlap ? "\nOverlaps: " + x.ev.overlaps_with.join(", ") : "");
           cell.append(el("div", { class: cls2, title: tip, style: "--c:" + x.ev.color },
-            el("span", { class: "t", text: hm(x.s) }), el("span", { class: "l", text: x.ev.label })));
+            x.ev.all_day ? null : el("span", { class: "t", text: hm(x.s) }), el("span", { class: "l", text: x.ev.label })));
         });
         if (daySegs.length > MMAX) cell.append(el("div", { class: "more", text: "+" + (daySegs.length - MMAX) + " more" }));
         G.append(cell);

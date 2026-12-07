@@ -165,7 +165,12 @@ pub fn parse_event_label(label: &str) -> Option<Block> {
         .and_then(|c| c.get(1))
         .map(|m| norm_status(Some(m.as_str())))
         .unwrap_or_else(|| norm_status(None));
-    Some(Block { start, end, status })
+    Some(Block {
+        start,
+        end,
+        status,
+        all_day: false,
+    })
 }
 
 /// Parse an Outlook day header without a year, choosing the closest year to `today`.

@@ -1,0 +1,23 @@
+[advisories]
+# Ignored unmaintained-crate advisories, with justification per entry.
+# None of these are exploitable vulnerabilities; they are maintenance-status notices.
+# Revisit when upgrading the responsible parent dependency.
+ignore = [
+    # zvariant/zvariant_derive/zbus_names: Linux-only D-Bus dependencies of
+    # tauri-plugin-single-instance. They are never compiled into the macOS build
+    # (zbus is a linux-only transitive dep) — there is no attack surface on macOS.
+    # Remove once tauri-plugin-single-instance releases with zbus 6.
+    "RUSTSEC-2026-0370",
+    "RUSTSEC-2026-0371",
+    "RUSTSEC-2026-0372",
+    # unsafe-libyaml: transitive dep of serde_yaml, used only for the local
+    # user-controlled config.yaml — never for untrusted network input.
+    # ICS feeds are parsed by the icalendar crate, not YAML.
+    "RUSTSEC-2024-0449",
+    # chrono/chrono-tz unmaintained: ecosystem-wide situation with no mature
+    # replacement yet (the `jiff` migration path is still settling). chrono is
+    # used for local calendar arithmetic only. Reassess when the ecosystem
+    # converges or a vulnerability appears.
+    "RUSTSEC-2026-0543",
+    "RUSTSEC-2026-0555",
+]

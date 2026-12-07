@@ -1,9 +1,20 @@
 name: Release
 
+# DISABLED: automatic tag-triggered releases are off because CI signing does
+# not work yet — builds produced here are self-signed with a fresh throwaway
+# cert on every run, so users hit Gatekeeper warnings and lose TCC grants on
+# every update. Releases are built and published manually per RELEASE.md.
+# Re-enable once Developer ID certificate import is wired into this workflow
+# (tracked in Linear: FRA-8). Manual dispatch remains for experimenting.
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag to release (must exist), e.g. v0.2.0'
+        required: true
+  # push:
+  #   tags:
+  #     - 'v*'
 
 permissions:
   contents: write
@@ -14,6 +25,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
 
       - uses: actions/setup-node@v4
         with:
@@ -46,7 +59,7 @@ jobs:
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           dmg_dir="src-tauri/target/release/bundle/dmg"
           stable="$dmg_dir/CalendarWeaveR_aarch64.dmg"

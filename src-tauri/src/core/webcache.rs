@@ -143,6 +143,7 @@ pub fn blocks_in_range(
                     start,
                     end,
                     status: raw[2].clone(),
+                    all_day: false,
                 });
             }
         }
@@ -268,6 +269,7 @@ mod tests {
                 start,
                 end: start + Duration::hours(1),
                 status: "busy".into(),
+                all_day: false,
             }],
             days,
             unparsed: 0,
